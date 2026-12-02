@@ -1,4 +1,4 @@
--- Base de donnees du projet TshirtShop (US1 a US3)
+-- Base de donnees du projet TshirtShop (US1 a US11)
 -- A executer dans phpMyAdmin (onglet SQL) en etant connecte en root.
 -- Attention : le script supprime et recree les tables.
 
@@ -16,6 +16,12 @@ USE tshirt_shop;
 -- echoue : l'index UNIQUE de l'email (255 caracteres x 4 octets en utf8mb4
 -- = 1020 octets) depasse sa limite de 1000 octets. MyISAM ignore aussi
 -- les cles etrangeres.
+-- Les tables du panier et des commandes pointent vers utilisateur et
+-- produit : elles sont supprimees en premier, sinon MySQL refuse.
+DROP TABLE IF EXISTS ligne_commande;
+DROP TABLE IF EXISTS commande;
+DROP TABLE IF EXISTS ligne_panier;
+DROP TABLE IF EXISTS panier;
 DROP TABLE IF EXISTS utilisateur;
 DROP TABLE IF EXISTS localite;
 DROP TABLE IF EXISTS produit;
@@ -84,6 +90,72 @@ CREATE TABLE produit (
   marque_id BIGINT NOT NULL,
   FOREIGN KEY (categorie_id) REFERENCES categorie(id),
   FOREIGN KEY (marque_id) REFERENCES marque(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Panier (US8, US9). Un visiteur a un panier sans compte : son id est
+-- garde dans la session (utilisateur_id vide). Un membre a au plus un
+-- panier (UNIQUE), retrouve a chaque connexion.
+CREATE TABLE panier (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  utilisateur_id BIGINT NULL UNIQUE,
+  date_creation DATETIME NOT NULL,
+  FOREIGN KEY (utilisateur_id) REFERENCES utilisateur(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Un produit n'apparait qu'une fois par panier (UNIQUE) : l'ajouter une
+-- deuxieme fois augmente la quantite. Pas de prix ici : il est toujours
+-- relu dans la table produit.
+CREATE TABLE ligne_panier (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  panier_id BIGINT NOT NULL,
+  produit_id BIGINT NOT NULL,
+  quantite INT NOT NULL,
+  UNIQUE KEY uk_ligne_panier_produit (panier_id, produit_id),
+  FOREIGN KEY (panier_id) REFERENCES panier(id) ON DELETE CASCADE,
+  FOREIGN KEY (produit_id) REFERENCES produit(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Commande (US10, US11). L'adresse de livraison est COPIEE : changer son
+-- profil ensuite ne modifie pas une commande deja passee. utilisateur_id
+-- est vide pour un visiteur.
+-- transporteur, statut et moyen_paiement contiennent le nom d'un enum
+-- Java (BPOST_DOMICILE, EN_ATTENTE_PAIEMENT, CARTE...).
+CREATE TABLE commande (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  utilisateur_id BIGINT NULL,
+  date_commande DATETIME NOT NULL,
+  statut VARCHAR(30) NOT NULL,
+  prenom VARCHAR(100) NOT NULL,
+  nom VARCHAR(100) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  adresse VARCHAR(255) NOT NULL,
+  code_postal VARCHAR(10) NOT NULL,
+  ville VARCHAR(100) NOT NULL,
+  pays VARCHAR(2) NOT NULL,
+  transporteur VARCHAR(30) NOT NULL,
+  sous_total DECIMAL(10, 2) NOT NULL,
+  frais_port DECIMAL(10, 2) NOT NULL,
+  total DECIMAL(10, 2) NOT NULL,
+  moyen_paiement VARCHAR(30) NULL,
+  -- Identifiant du paiement chez Stripe (PaymentIntent), relu a la
+  -- confirmation pour verifier le statut et le montant
+  reference_paiement VARCHAR(255) NULL,
+  INDEX idx_commande_utilisateur (utilisateur_id, date_commande),
+  FOREIGN KEY (utilisateur_id) REFERENCES utilisateur(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Nom et prix COPIES au moment de la commande : si le prix d'un produit
+-- change ensuite, les anciennes commandes restent justes. produit_id
+-- garde seulement le lien vers la fiche.
+CREATE TABLE ligne_commande (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  commande_id BIGINT NOT NULL,
+  produit_id BIGINT NULL,
+  nom VARCHAR(100) NOT NULL,
+  prix_unitaire DECIMAL(10, 2) NOT NULL,
+  quantite INT NOT NULL,
+  FOREIGN KEY (commande_id) REFERENCES commande(id) ON DELETE CASCADE,
+  FOREIGN KEY (produit_id) REFERENCES produit(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Donnees de test (la categorie 3 reste vide pour tester US2)
