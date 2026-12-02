@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  envoyer,
   formaterPrix,
   getCategories,
   getProduit,
@@ -80,5 +81,46 @@ describe('getProduit (US3)', () => {
     simulerFetch({}, 404)
 
     await expect(getProduit(999)).rejects.toThrow('Erreur 404')
+  })
+})
+
+// Sprint 3 : le panier modifie une quantité (PATCH) et retire une ligne
+// (DELETE) avec la même fonction que les formulaires du compte.
+describe('envoyer (PATCH et DELETE)', () => {
+  it('envoie un PATCH en JSON avec le cookie de session', async () => {
+    const faux = simulerFetch({ total: 43.98 })
+
+    const reponse = await envoyer<{ total: number }>('PATCH', '/api/panier/lignes/12', {
+      quantite: 2,
+    })
+
+    expect(faux).toHaveBeenCalledWith('/api/panier/lignes/12', {
+      credentials: 'include',
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quantite: 2 }),
+      signal: undefined,
+    })
+    expect(reponse).toEqual({ total: 43.98 })
+  })
+
+  it('envoie un DELETE sans corps', async () => {
+    const faux = simulerFetch({ lignes: [] })
+
+    await envoyer('DELETE', '/api/panier/lignes/12')
+
+    const [, options] = faux.mock.calls[0] as [string, RequestInit]
+    expect(options.method).toBe('DELETE')
+    expect(options.body).toBeUndefined()
+    expect(options.credentials).toBe('include')
+  })
+
+  it('garde le message du back en cas de 404', async () => {
+    simulerFetch({ message: 'Cette ligne n’est pas dans votre panier' }, 404)
+
+    await expect(envoyer('DELETE', '/api/panier/lignes/99')).rejects.toMatchObject({
+      statut: 404,
+      message: 'Cette ligne n’est pas dans votre panier',
+    })
   })
 })

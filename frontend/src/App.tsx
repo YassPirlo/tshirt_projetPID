@@ -31,6 +31,12 @@ import Inscription from './components/Inscription'
 import Connexion from './components/Connexion'
 import Profil from './components/Profil'
 import PageIntrouvable from './components/PageIntrouvable'
+import Panier from './components/Panier'
+import Livraison from './components/Livraison'
+import Recapitulatif from './components/Recapitulatif'
+import MesCommandes from './components/MesCommandes'
+import Paiement from './components/Paiement'
+import Confirmation from './components/Confirmation'
 import { useAuth } from './ContexteAuth'
 import {
   enregistrerConsentement,
@@ -49,6 +55,9 @@ const TITRES: Record<string, string> = {
   [chemins.confidentialite]: 'Confidentialité',
   [chemins.cookies]: 'Cookies',
   [chemins.cgv]: 'Conditions générales de vente',
+  [chemins.panier]: 'Mon panier',
+  [chemins.livraison]: 'Livraison',
+  [chemins.mesCommandes]: 'Mes commandes',
 }
 
 // App charge les données et choisit quoi afficher d'après l'adresse.
@@ -70,6 +79,15 @@ function App() {
   const routeProduit = useMatch(modeles.produit)
   const categorieId = lireId(routeCategorie?.params.categorieId)
   const produitId = lireId(routeProduit?.params.produitId)
+
+  // Sprint 3 : les pages d'une commande (récapitulatif, paiement,
+  // confirmation) lisent son numéro dans l'adresse.
+  const routeCommande = useMatch(modeles.commande)
+  const routePaiement = useMatch(modeles.paiement)
+  const routeConfirmation = useMatch(modeles.confirmation)
+  const commandeId = lireId(
+    (routeCommande ?? routePaiement ?? routeConfirmation)?.params.commandeId,
+  )
 
   const [categories, setCategories] = useState<Categorie[]>([])
   const [chargement, setChargement] = useState(true)
@@ -231,13 +249,37 @@ function App() {
     return <PageIntrouvable onAccueil={revenirAccueil} />
   }
 
+  // Même principe pour une commande : « /commandes/abc » est introuvable.
+  // Savoir si la commande existe (et est bien la sienne) est le travail
+  // de la page elle-même, avec la réponse du back.
+  const pageCommande = (contenu: (id: number) => ReactNode) =>
+    commandeId === null ? (
+      <PageIntrouvable onAccueil={revenirAccueil} />
+    ) : (
+      contenu(commandeId)
+    )
+
   // Le fond animé ne se montre vraiment que sur l'accueil
   const surAccueil = pathname === chemins.accueil
 
   // Titre de l'onglet : il suit la page, pour l'historique du navigateur,
   // les favoris et les lecteurs d'écran
+  const titreCommande =
+    commandeId === null
+      ? null
+      : routePaiement
+        ? 'Paiement'
+        : routeConfirmation
+          ? 'Confirmation de commande'
+          : routeCommande
+            ? `Commande n° ${commandeId}`
+            : null
   const titrePage =
-    produit?.nom ?? categorieSelectionnee?.nom ?? TITRES[pathname] ?? null
+    produit?.nom ??
+    categorieSelectionnee?.nom ??
+    titreCommande ??
+    TITRES[pathname] ??
+    null
   useEffect(() => {
     document.title = titrePage ? `${titrePage} | FACE` : 'FACE'
   }, [titrePage])
@@ -429,6 +471,49 @@ function App() {
                 onConfidentialite={() => navigate(chemins.confidentialite)}
               />
             }
+          />
+
+          {/* Sprint 3 : panier, livraison, commande et paiement (US8 à
+              US11). Chaque page est dans son fichier, au nom de la
+              personne qui l'écrit : on peut avancer en parallèle sans se
+              gêner dans App.tsx. */}
+          <Route
+            path={chemins.panier}
+            element={<Panier onAccueil={revenirAccueil} />}
+          />
+          <Route
+            path={chemins.livraison}
+            element={<Livraison onAccueil={revenirAccueil} />}
+          />
+          <Route
+            path={chemins.mesCommandes}
+            element={<MesCommandes onAccueil={revenirAccueil} />}
+          />
+          <Route
+            path={modeles.commande}
+            element={pageCommande((id) => (
+              <Recapitulatif
+                key={id}
+                commandeId={id}
+                onAccueil={revenirAccueil}
+              />
+            ))}
+          />
+          <Route
+            path={modeles.paiement}
+            element={pageCommande((id) => (
+              <Paiement key={id} commandeId={id} onAccueil={revenirAccueil} />
+            ))}
+          />
+          <Route
+            path={modeles.confirmation}
+            element={pageCommande((id) => (
+              <Confirmation
+                key={id}
+                commandeId={id}
+                onAccueil={revenirAccueil}
+              />
+            ))}
           />
 
           {/* Toute autre adresse */}

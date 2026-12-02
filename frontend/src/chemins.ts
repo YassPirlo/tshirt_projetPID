@@ -14,6 +14,13 @@ export const chemins = {
   confidentialite: '/confidentialite',
   cookies: '/cookies',
   cgv: '/conditions-generales',
+  // Sprint 3 : panier, livraison, commande et paiement (US8 à US11)
+  panier: '/panier',
+  livraison: '/livraison',
+  mesCommandes: '/mes-commandes',
+  commande: (id: number) => `/commandes/${id}`,
+  paiement: (id: number) => `/commandes/${id}/paiement`,
+  confirmation: (id: number) => `/commandes/${id}/confirmation`,
 }
 
 // Les mêmes adresses sous forme de modèles, pour <Route path="…"> :
@@ -21,6 +28,9 @@ export const chemins = {
 export const modeles = {
   categorie: '/categories/:categorieId',
   produit: '/categories/:categorieId/produits/:produitId',
+  commande: '/commandes/:commandeId',
+  paiement: '/commandes/:commandeId/paiement',
+  confirmation: '/commandes/:commandeId/confirmation',
 }
 
 // Lit un identifiant dans l'adresse. Tout ce qui n'est pas un nombre

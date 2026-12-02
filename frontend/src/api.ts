@@ -68,20 +68,22 @@ const optionsCommunes: RequestInit = { credentials: 'include' }
 
 // Lit une réponse JSON et lève une erreur si le serveur répond 4xx ou 5xx.
 // Le signal permet d'annuler la requête si l'utilisateur change d'avis.
-async function lireJson<T>(chemin: string, signal?: AbortSignal): Promise<T> {
+// Exportée pour apiPanier.ts, apiCommande.ts et apiPaiement.ts (sprint 3).
+export async function lireJson<T>(chemin: string, signal?: AbortSignal): Promise<T> {
   const reponse = await fetch(API_URL + chemin, { ...optionsCommunes, signal })
   if (!reponse.ok) throw new ErreurHttp(reponse.status)
   return reponse.json()
 }
 
-// Envoie du JSON au back, en POST ou en PUT. Utilisé par l'inscription
-// (US5), la connexion (US4), la modification du profil (US6) et la
-// déconnexion (US7).
+// Envoie du JSON au back. Utilisé par l'inscription (US5), la connexion
+// (US4), le profil (US6), la déconnexion (US7), et au sprint 3 par le
+// panier (PATCH pour la quantité, DELETE pour retirer une ligne), la
+// commande et le paiement.
 //
 // Le back peut répondre sans corps (déconnexion) : on renvoie alors null,
 // d'où le type de retour T | null.
-async function envoyer<T>(
-  methode: 'POST' | 'PUT',
+export async function envoyer<T>(
+  methode: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   chemin: string,
   corps?: unknown,
   signal?: AbortSignal,
