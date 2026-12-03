@@ -4,13 +4,17 @@ import com.example.demo.dto.InscriptionRequete;
 import com.example.demo.model.Utilisateur;
 import com.example.demo.service.AdresseInvalideException;
 import com.example.demo.service.EmailDejaUtiliseException;
+import com.example.demo.service.PanierService;
 import com.example.demo.service.UtilisateurService;
+import com.example.demo.session.SessionPanier;
 import com.example.demo.session.SessionUtilisateur;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -18,6 +22,8 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,6 +41,10 @@ class InscriptionControllerTest {
 
     @MockitoBean
     private UtilisateurService utilisateurService;
+
+    // US8 : le panier du visiteur est rattaché au nouveau compte
+    @MockitoBean
+    private PanierService panierService;
 
     private static final String CORPS_VALIDE = """
             {
@@ -228,5 +238,42 @@ class InscriptionControllerTest {
                         .content(CORPS_VALIDE))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Ce code postal n'existe pas en Belgique"));
+    }
+
+    // La session d'un visiteur qui a déjà rempli son panier (12). Le nom de
+    // l'attribut n'est pas recopié : on passe par SessionPanier.
+    static MockHttpSession sessionVisiteurAvecPanier(Long idPanier) {
+        MockHttpServletRequest requete = new MockHttpServletRequest();
+        SessionPanier.memoriser(requete, idPanier);
+        return (MockHttpSession) requete.getSession(false);
+    }
+
+    // US8 : l'id du panier est lu dans la session du VISITEUR, avant que
+    // l'inscription ne la remplace par une session neuve.
+    @Test
+    void rattacheLePanierDuVisiteurAuNouveauCompte() throws Exception {
+        when(utilisateurService.inscrire(any(InscriptionRequete.class)))
+                .thenReturn(compteEnregistre());
+
+        mockMvc.perform(post("/api/inscription")
+                        .session(sessionVisiteurAvecPanier(12L))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CORPS_VALIDE))
+                .andExpect(status().isCreated());
+
+        verify(panierService).rattacher(12L, 7L);
+    }
+
+    @Test
+    void sansPanierLeRattachementNeRecoitAucunId() throws Exception {
+        when(utilisateurService.inscrire(any(InscriptionRequete.class)))
+                .thenReturn(compteEnregistre());
+
+        mockMvc.perform(post("/api/inscription")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CORPS_VALIDE))
+                .andExpect(status().isCreated());
+
+        verify(panierService).rattacher(isNull(), eq(7L));
     }
 }

@@ -231,4 +231,87 @@ class PanierServiceTest {
 
         assertThat(panier.getLignes()).isEmpty();
     }
+
+    // ---- Étape 5 : garder le panier à la connexion et à l'inscription ----
+
+    // Panier de visiteur n° 12, avec les lignes données
+    private Panier panierVisiteur12(LignePanier... lignes) {
+        Panier panier = new Panier(null);
+        ReflectionTestUtils.setField(panier, "id", 12L);
+        for (LignePanier ligne : lignes) {
+            ReflectionTestUtils.setField(ligne, "panier", panier);
+            panier.getLignes().add(ligne);
+        }
+        when(panierRepository.findById(12L)).thenReturn(Optional.of(panier));
+        return panier;
+    }
+
+    @Test
+    void sansPanierDeVisiteurRienNeChange() {
+        panierService.rattacher(null, 7L);
+
+        verify(panierRepository, never()).save(any());
+        verify(panierRepository, never()).delete(any());
+    }
+
+    @Test
+    void leMembreSansPanierRecupereCeluiDuVisiteur() {
+        Panier visiteur = panierVisiteur12(new LignePanier(null, produit(3L, "21.99"), 2));
+        when(panierRepository.findByUtilisateurId(7L)).thenReturn(Optional.empty());
+
+        panierService.rattacher(12L, 7L);
+
+        assertThat(visiteur.getUtilisateurId()).isEqualTo(7L);
+        verify(panierRepository).save(visiteur);
+        verify(panierRepository, never()).delete(any());
+    }
+
+    @Test
+    void lesDeuxPaniersSontFusionnes() {
+        Produit bleu = produit(3L, "21.99");
+        Produit blanc = produit(1L, "19.99");
+        Panier visiteur = panierVisiteur12(
+                new LignePanier(null, bleu, 2), new LignePanier(null, blanc, 1));
+        Panier membre = new Panier(7L);
+        membre.getLignes().add(new LignePanier(membre, bleu, 1));
+        when(panierRepository.findByUtilisateurId(7L)).thenReturn(Optional.of(membre));
+
+        panierService.rattacher(12L, 7L);
+
+        // Bleu : 1 + 2. Blanc : ajouté.
+        assertThat(membre.getLignes()).hasSize(2);
+        assertThat(membre.ligneDuProduit(3L)).get()
+                .extracting(LignePanier::getQuantite).isEqualTo(3);
+        assertThat(membre.ligneDuProduit(1L)).get()
+                .extracting(LignePanier::getQuantite).isEqualTo(1);
+        verify(panierRepository).save(membre);
+        verify(panierRepository).delete(visiteur);
+    }
+
+    @Test
+    void laFusionNeDepassePas99() {
+        Produit bleu = produit(3L, "21.99");
+        panierVisiteur12(new LignePanier(null, bleu, 60));
+        Panier membre = new Panier(7L);
+        membre.getLignes().add(new LignePanier(membre, bleu, 50));
+        when(panierRepository.findByUtilisateurId(7L)).thenReturn(Optional.of(membre));
+
+        panierService.rattacher(12L, 7L);
+
+        assertThat(membre.getLignes().get(0).getQuantite()).isEqualTo(LignePanier.QUANTITE_MAX);
+    }
+
+    // Un id de session qui désigne déjà le panier d'un compte n'est pas un
+    // panier de visiteur : on n'y touche pas.
+    @Test
+    void neTouchePasAuPanierDUnAutreMembre() {
+        Panier autre = new Panier(9L);
+        when(panierRepository.findById(12L)).thenReturn(Optional.of(autre));
+
+        panierService.rattacher(12L, 7L);
+
+        assertThat(autre.getUtilisateurId()).isEqualTo(9L);
+        verify(panierRepository, never()).save(any());
+        verify(panierRepository, never()).delete(any());
+    }
 }

@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.ConnexionRequete;
 import com.example.demo.model.Utilisateur;
+import com.example.demo.service.PanierService;
 import com.example.demo.service.UtilisateurService;
 import com.example.demo.session.SessionUtilisateur;
 
@@ -36,6 +37,10 @@ class ConnexionControllerTest {
 
     @MockitoBean
     private UtilisateurService utilisateurService;
+
+    // US8 : le panier du visiteur est rattaché au compte qui se connecte
+    @MockitoBean
+    private PanierService panierService;
 
     private static final String CORPS_VALIDE =
             "{\"email\":\"yassine@mail.be\",\"motDePasse\":\"motdepasse123\"}";
@@ -123,5 +128,36 @@ class ConnexionControllerTest {
                 .andExpect(jsonPath("$.message").value("L'email est obligatoire"));
 
         verify(utilisateurService, never()).verifier(any(ConnexionRequete.class));
+    }
+
+    // US8 : l'id du panier est lu dans la session du VISITEUR, avant que la
+    // connexion ne la remplace par une session neuve.
+    @Test
+    void rattacheLePanierDuVisiteurAuCompte() throws Exception {
+        when(utilisateurService.verifier(any(ConnexionRequete.class)))
+                .thenReturn(Optional.of(compteEnregistre()));
+
+        mockMvc.perform(post("/api/connexion")
+                        .session(InscriptionControllerTest.sessionVisiteurAvecPanier(12L))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CORPS_VALIDE))
+                .andExpect(status().isOk());
+
+        verify(panierService).rattacher(12L, 7L);
+    }
+
+    // Identifiants refusés : le panier du visiteur reste à lui
+    @Test
+    void neRattacheRienSiLaConnexionEchoue() throws Exception {
+        when(utilisateurService.verifier(any(ConnexionRequete.class)))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/api/connexion")
+                        .session(InscriptionControllerTest.sessionVisiteurAvecPanier(12L))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CORPS_VALIDE))
+                .andExpect(status().isUnauthorized());
+
+        verify(panierService, never()).rattacher(any(), any());
     }
 }

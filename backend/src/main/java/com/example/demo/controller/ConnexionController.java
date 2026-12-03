@@ -3,7 +3,9 @@ package com.example.demo.controller;
 import com.example.demo.dto.ConnexionRequete;
 import com.example.demo.dto.ErreurReponse;
 import com.example.demo.dto.UtilisateurReponse;
+import com.example.demo.service.PanierService;
 import com.example.demo.service.UtilisateurService;
+import com.example.demo.session.SessionPanier;
 import com.example.demo.session.SessionUtilisateur;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,9 +33,12 @@ public class ConnexionController {
     static final String IDENTIFIANTS_INCORRECTS = "Email ou mot de passe incorrect";
 
     private final UtilisateurService utilisateurService;
+    private final PanierService panierService;
 
-    public ConnexionController(UtilisateurService utilisateurService) {
+    public ConnexionController(UtilisateurService utilisateurService,
+                               PanierService panierService) {
         this.utilisateurService = utilisateurService;
+        this.panierService = panierService;
     }
 
     // @Valid : sans lui, les @NotBlank de ConnexionRequete ne seraient pas
@@ -46,6 +51,11 @@ public class ConnexionController {
                                          HttpServletRequest requeteHttp) {
         return utilisateurService.verifier(requete)
                 .<ResponseEntity<?>>map(utilisateur -> {
+                    // US8 : le panier du visiteur suit le membre. Son id est
+                    // lu AVANT ouvrir(), qui détruit l'ancienne session.
+                    panierService.rattacher(
+                            SessionPanier.idPanier(requeteHttp).orElse(null),
+                            utilisateur.getId());
                     // Uniquement APRÈS la vérification du mot de passe.
                     // ouvrir() change aussi l'identifiant de session, ce qui
                     // neutralise la fixation de session.
