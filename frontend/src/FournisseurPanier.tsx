@@ -52,20 +52,28 @@ export function FournisseurPanier({ children }: { children: ReactNode }) {
     return () => controleur.abort()
   }, [])
 
-  const ajouter = useCallback(async (produitId: number) => {
-    setPanier(await ajouterAuPanier(produitId))
+  // Remplace la copie locale par le panier renvoyé par le serveur
+  const garder = useCallback((nouveau: Panier) => {
+    setPanier(nouveau)
     setErreur(null)
+    return nouveau
   }, [])
 
-  const modifier = useCallback(async (ligneId: number, quantite: number) => {
-    setPanier(await modifierQuantite(ligneId, quantite))
-    setErreur(null)
-  }, [])
+  const ajouter = useCallback(
+    async (produitId: number) => garder(await ajouterAuPanier(produitId)),
+    [garder],
+  )
 
-  const retirer = useCallback(async (ligneId: number) => {
-    setPanier(await retirerLigne(ligneId))
-    setErreur(null)
-  }, [])
+  const modifier = useCallback(
+    async (ligneId: number, quantite: number) =>
+      garder(await modifierQuantite(ligneId, quantite)),
+    [garder],
+  )
+
+  const retirer = useCallback(
+    async (ligneId: number) => garder(await retirerLigne(ligneId)),
+    [garder],
+  )
 
   return (
     <ContextePanier.Provider
