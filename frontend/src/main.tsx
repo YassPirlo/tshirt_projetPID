@@ -11,17 +11,22 @@ import '@fontsource/archivo-black/400.css'
 import './index.css'
 import App from './App.tsx'
 import { FournisseurAuth } from './FournisseurAuth.tsx'
+import { FournisseurPanier } from './FournisseurPanier.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* FournisseurAuth entoure toute l'application : useAuth() ne
         fonctionne que pour les composants placés à l'intérieur. */}
     <FournisseurAuth>
-      {/* BrowserRouter relie l'application à la barre d'adresse : chaque
-          page a sa propre adresse, sans rechargement */}
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      {/* FournisseurPanier : le panier est lu au démarrage et partagé par
+          l'en-tête, la fiche produit et la page Panier (US8, US9) */}
+      <FournisseurPanier>
+        {/* BrowserRouter relie l'application à la barre d'adresse : chaque
+            page a sa propre adresse, sans rechargement */}
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </FournisseurPanier>
     </FournisseurAuth>
   </StrictMode>,
 )

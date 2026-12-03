@@ -23,10 +23,14 @@ const reponses: Record<string, unknown> = {
 // Appelé au démarrage par ContexteAuth : 401 = personne n'est connecté,
 // c'est l'état normal pour ces tests.
 const PROFIL = '/api/profil'
+// Appelé au démarrage par FournisseurPanier (US8, US9) : 401 aussi, le
+// panier reste vide et n'intervient pas dans ces parcours.
+const PANIER = '/api/panier'
 
 function demarrerFauxBack() {
   const faux = vi.fn(async (url: string) => {
-    if (url === PROFIL) return new Response('{}', { status: 401 })
+    if (url === PROFIL || url === PANIER)
+      return new Response('{}', { status: 401 })
     return url in reponses
       ? new Response(JSON.stringify(reponses[url]), { status: 200 })
       : new Response('{}', { status: 404 })
@@ -102,10 +106,12 @@ describe('Parcours complet (US1, US2, US3)', () => {
     // composants enfants avant ceux du parent, donc l'ordre entre
     // /api/profil et /api/categories est un détail d'implémentation.
     expect(appels.filter((url) => url === PROFIL)).toHaveLength(1)
+    // Pareil pour la lecture du panier.
+    expect(appels.filter((url) => url === PANIER)).toHaveLength(1)
 
     // Les appels métier, eux, doivent arriver dans cet ordre précis :
     // c'est le parcours accueil -> catégorie -> produit.
-    expect(appels.filter((url) => url !== PROFIL)).toEqual([
+    expect(appels.filter((url) => url !== PROFIL && url !== PANIER)).toEqual([
       '/api/categories',
       '/api/categories/1/produits',
       '/api/produits/2',
