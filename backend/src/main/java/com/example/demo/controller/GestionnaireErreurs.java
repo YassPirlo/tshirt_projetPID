@@ -3,7 +3,10 @@ package com.example.demo.controller;
 import com.example.demo.dto.ErreurReponse;
 import com.example.demo.service.AdresseInvalideException;
 import com.example.demo.service.EmailDejaUtiliseException;
+import com.example.demo.service.LigneIntrouvableException;
 import com.example.demo.service.MotDePasseIncorrectException;
+import com.example.demo.service.ProduitIntrouvableException;
+import com.example.demo.service.QuantiteInvalideException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +53,32 @@ public class GestionnaireErreurs {
     // jamais une valeur envoyée par le client : on peut le renvoyer.
     @ExceptionHandler(AdresseInvalideException.class)
     public ResponseEntity<ErreurReponse> adresseInvalide(AdresseInvalideException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(new ErreurReponse(exception.getMessage()));
+    }
+
+    // Sprint 3 : ajout au panier d'un produit qui n'existe pas
+    @ExceptionHandler(ProduitIntrouvableException.class)
+    public ResponseEntity<ErreurReponse> produitIntrouvable(ProduitIntrouvableException exception) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(new ErreurReponse("Ce produit n'existe pas"));
+    }
+
+    // Sprint 3 : modifier ou retirer une ligne qui n'est pas dans le panier
+    // de la session (inexistante, ou celle d'un autre)
+    @ExceptionHandler(LigneIntrouvableException.class)
+    public ResponseEntity<ErreurReponse> ligneIntrouvable(LigneIntrouvableException exception) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(new ErreurReponse("Cette ligne n'est pas dans votre panier"));
+    }
+
+    // Sprint 3 : quantité d'une ligne du panier hors de 1 à 99. Le message
+    // est une phrase fixe (bornes de LignePanier), on peut le renvoyer.
+    @ExceptionHandler(QuantiteInvalideException.class)
+    public ResponseEntity<ErreurReponse> quantiteInvalide(QuantiteInvalideException exception) {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new ErreurReponse(exception.getMessage()));
