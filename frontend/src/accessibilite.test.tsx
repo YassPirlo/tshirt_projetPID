@@ -9,7 +9,7 @@ import MentionsLegales from './components/MentionsLegales'
 import PolitiqueConfidentialite from './components/PolitiqueConfidentialite'
 import PolitiqueCookies from './components/PolitiqueCookies'
 import { problemesAccessibilite } from './test/accessibilite'
-import { rendreApp } from './test/rendre'
+import { rendreApp, rendreAvecPanier } from './test/rendre'
 import {
   classiques,
   nouveautes,
@@ -90,7 +90,19 @@ describe('Accessibilité de chaque écran (axe, WCAG 2.1 AA)', () => {
   })
 
   it('fiche produit', async () => {
-    const { container } = render(
+    // FicheProduit utilise le panier (bouton « Ajouter au panier », US9) :
+    // le fournisseur lit le panier au démarrage, on répond un panier vide
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ lignes: [], nombreArticles: 0, total: 0 }),
+            { status: 200 },
+          ),
+      ),
+    )
+    const { container } = rendreAvecPanier(
       <FicheProduit
         categorie={classiques}
         produit={tshirtNoir}
