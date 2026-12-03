@@ -205,6 +205,32 @@ class PanierServiceTest {
         verify(lignePanierRepository, never()).findByIdAndPanier_Id(any(), any());
     }
 
+    // Semaine 2 (Loïc) : les bornes elles-mêmes sont autorisées
+    @Test
+    void accepteLesQuantites1Et99() {
+        LignePanier ligne = ligne12DuPanierDuMembre7();
+        when(lignePanierRepository.findByIdAndPanier_Id(12L, 5L)).thenReturn(Optional.of(ligne));
+
+        panierService.modifierQuantite(7L, null, 12L, 99);
+        assertThat(ligne.getQuantite()).isEqualTo(99);
+
+        panierService.modifierQuantite(7L, null, 12L, 1);
+        assertThat(ligne.getQuantite()).isEqualTo(1);
+    }
+
+    // Semaine 2 (Loïc) : même règle que pour retirer, mais pour modifier.
+    // La ligne de l'autre panier n'est pas touchée.
+    @Test
+    void modifierUneLigneDUnAutrePanierEstIntrouvable() {
+        LignePanier ligne = ligne12DuPanierDuMembre7();
+        when(lignePanierRepository.findByIdAndPanier_Id(40L, 5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> panierService.modifierQuantite(7L, null, 40L, 3))
+                .isInstanceOf(LigneIntrouvableException.class);
+        assertThat(ligne.getQuantite()).isEqualTo(1);
+        verify(panierRepository, never()).saveAndFlush(any());
+    }
+
     @Test
     void uneLigneDUnAutrePanierEstIntrouvable() {
         ligne12DuPanierDuMembre7();
