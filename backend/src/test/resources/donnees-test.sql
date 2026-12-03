@@ -1,5 +1,8 @@
 -- Données des tests d'intégration, reprises de database/schema.sql.
 -- On vide d'abord les tables pour que chaque test parte du même état.
+-- Les lignes de panier pointent vers produit : on les vide en premier.
+DELETE FROM ligne_panier;
+DELETE FROM panier;
 DELETE FROM produit;
 DELETE FROM marque;
 DELETE FROM categorie;
