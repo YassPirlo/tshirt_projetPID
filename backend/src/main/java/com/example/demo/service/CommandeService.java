@@ -12,8 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
+import java.util.Optional;
+import java.util.Set;
 
 // Commandes (US11). Étape 6 : créer une commande à partir du panier.
+// Étape 7 : qui a le droit de voir (et payer) une commande.
 //
 // Comme PanierService, il ne connaît pas HTTP : le controller lui passe
 // l'id du compte connecté (ou null) et l'id du panier du visiteur (ou null).
@@ -70,5 +73,24 @@ public class CommandeService {
                 .filter(transporteur -> transporteur.getCode().equals(code))
                 .findFirst()
                 .orElseThrow(TransporteurInconnuException::new);
+    }
+
+    // La commande, SEULEMENT si cette session a le droit de la voir :
+    //  - commande d'un membre : uniquement ce membre, connecté ;
+    //  - commande d'un visiteur : uniquement la session qui l'a passée
+    //    (idsVisiteur vient de SessionCommandes).
+    // Sinon Optional.empty(), et le controller répond 404 : comme pour une
+    // commande qui n'existe pas, pour ne pas révéler qu'un numéro existe.
+    //
+    // À utiliser par TOUTES les routes qui reçoivent un id de commande :
+    // lecture (CommandeLectureController, Lauryne) et paiement. La règle
+    // est écrite une seule fois, ici.
+    @Transactional(readOnly = true)
+    public Optional<Commande> trouverAccessible(Long idCommande, Long idUtilisateur,
+                                                Set<Long> idsVisiteur) {
+        return commandeRepository.findById(idCommande)
+                .filter(commande -> commande.getUtilisateurId() == null
+                        ? idsVisiteur.contains(commande.getId())
+                        : commande.getUtilisateurId().equals(idUtilisateur));
     }
 }
