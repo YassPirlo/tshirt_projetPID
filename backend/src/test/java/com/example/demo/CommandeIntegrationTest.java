@@ -4,8 +4,10 @@ import com.example.demo.model.Commande;
 import com.example.demo.model.Produit;
 import com.example.demo.repository.CommandeRepository;
 import com.example.demo.repository.ProduitRepository;
+import com.example.demo.session.SessionCommandes;
 import com.example.demo.session.SessionUtilisateur;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +18,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -175,5 +178,31 @@ class CommandeIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message")
                         .value("L'adresse de livraison est obligatoire"));
+    }
+
+    // ---- Étape 7 : la commande d'un visiteur est retenue dans sa session ----
+
+    @Test
+    void laCommandeDUnVisiteurEstRetenueDansSaSession() throws Exception {
+        MockHttpSession session = panierRempli();
+
+        MvcResult resultat = commander(session, VALIDE)
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        Integer id = JsonPath.read(resultat.getResponse().getContentAsString(), "$.id");
+        assertThat(SessionCommandes.ids(resultat.getRequest())).containsExactly(id.longValue());
+    }
+
+    @Test
+    void laCommandeDUnMembreNEstPasMiseEnSession() throws Exception {
+        MockHttpServletRequest requete = new MockHttpServletRequest();
+        SessionUtilisateur.ouvrir(requete, 7L);
+        MockHttpSession membre = (MockHttpSession) requete.getSession(false);
+        ajouter(membre, 3);
+
+        MvcResult resultat = commander(membre, VALIDE).andExpect(status().isCreated()).andReturn();
+
+        assertThat(SessionCommandes.ids(resultat.getRequest())).isEmpty();
     }
 }

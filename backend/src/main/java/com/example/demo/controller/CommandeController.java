@@ -4,6 +4,7 @@ import com.example.demo.dto.CommandeReponse;
 import com.example.demo.dto.CommandeRequete;
 import com.example.demo.model.Commande;
 import com.example.demo.service.CommandeService;
+import com.example.demo.session.SessionCommandes;
 import com.example.demo.session.SessionPanier;
 import com.example.demo.session.SessionUtilisateur;
 
@@ -37,10 +38,15 @@ public class CommandeController {
     @PostMapping("/api/commandes")
     public ResponseEntity<CommandeReponse> creer(HttpServletRequest requete,
                                                  @Valid @RequestBody CommandeRequete commande) {
+        Long idUtilisateur = SessionUtilisateur.idConnecte(requete).orElse(null);
         Commande creee = commandeService.creer(
-                SessionUtilisateur.idConnecte(requete).orElse(null),
-                SessionPanier.idPanier(requete).orElse(null),
-                commande);
+                idUtilisateur, SessionPanier.idPanier(requete).orElse(null), commande);
+
+        // Visiteur : on retient sa commande dans la session, sinon il ne
+        // pourrait ni la relire ni la payer (CommandeService.trouverAccessible).
+        if (idUtilisateur == null) {
+            SessionCommandes.ajouter(requete, creee.getId());
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(CommandeReponse.depuis(creee));
     }
 }

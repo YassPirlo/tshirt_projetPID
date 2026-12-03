@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -151,5 +152,66 @@ class CommandeServiceTest {
 
         assertThatThrownBy(() -> creer("RETRAIT")).isInstanceOf(AdresseInvalideException.class);
         verify(commandeRepository, never()).save(any());
+    }
+
+    // ---- Étape 7 : qui a le droit de voir une commande ----
+
+    // Commande n° 41, passée par le membre donné (null = visiteur)
+    private Commande commande41(Long utilisateurId) {
+        Commande commande = new Commande(utilisateurId, "Léa", "Martin", "lea@face.be",
+                "Rue Haute 12", "4000", "Liège", "BE", Transporteur.RETRAIT);
+        ReflectionTestUtils.setField(commande, "id", 41L);
+        when(commandeRepository.findById(41L)).thenReturn(Optional.of(commande));
+        return commande;
+    }
+
+    @Test
+    void leMembreVoitSaCommande() {
+        Commande sienne = commande41(7L);
+
+        assertThat(commandeService.trouverAccessible(41L, 7L, Set.of())).contains(sienne);
+    }
+
+    @Test
+    void unAutreMembreNeLaVoitPas() {
+        commande41(7L);
+
+        assertThat(commandeService.trouverAccessible(41L, 8L, Set.of())).isEmpty();
+    }
+
+    // Même si l'id est (par erreur) dans sa session : la commande est à un compte
+    @Test
+    void unVisiteurNeVoitPasLaCommandeDUnMembre() {
+        commande41(7L);
+
+        assertThat(commandeService.trouverAccessible(41L, null, Set.of(41L))).isEmpty();
+    }
+
+    @Test
+    void leVisiteurVoitLaCommandeDeSaSession() {
+        Commande sienne = commande41(null);
+
+        assertThat(commandeService.trouverAccessible(41L, null, Set.of(41L))).contains(sienne);
+    }
+
+    @Test
+    void unAutreVisiteurNeLaVoitPas() {
+        commande41(null);
+
+        assertThat(commandeService.trouverAccessible(41L, null, Set.of(40L))).isEmpty();
+    }
+
+    @Test
+    void unMembreNeVoitPasLaCommandeDUnVisiteur() {
+        commande41(null);
+
+        assertThat(commandeService.trouverAccessible(41L, 7L, Set.of())).isEmpty();
+    }
+
+    @Test
+    void uneCommandeInexistanteNEstPasTrouvee() {
+        when(commandeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThat(commandeService.trouverAccessible(99L, 7L, Set.of(99L))).isEmpty();
     }
 }
