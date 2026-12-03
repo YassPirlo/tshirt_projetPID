@@ -38,6 +38,7 @@ import MesCommandes from './components/MesCommandes'
 import Paiement from './components/Paiement'
 import Confirmation from './components/Confirmation'
 import { useAuth } from './ContexteAuth'
+import { usePanier } from './ContextePanier'
 import {
   enregistrerConsentement,
   lireConsentement,
@@ -114,6 +115,16 @@ function App() {
     oublierUtilisateur,
   } = useAuth()
 
+  // US8 : le panier est relu sur le serveur à chaque changement de compte.
+  // Le serveur rattache le panier du visiteur au compte à la connexion et
+  // à l'inscription (ou le fusionne avec celui du compte) ; après une
+  // déconnexion, la session est neuve et le panier est vide. Sans cette
+  // relecture, l'écran montrerait l'ancien panier jusqu'au prochain F5 :
+  // sur un ordinateur partagé, le panier du membre resterait affiché.
+  // rafraichirPanier() gère ses erreurs lui-même : on ne l'attend pas pour
+  // changer de page.
+  const { rafraichirPanier } = usePanier()
+
   // Cookies : choix du visiteur, lu une seule fois au démarrage.
   // Le bandeau s'affiche tant qu'aucun choix valide n'est enregistré.
   const [consentement, setConsentement] = useState<Consentement | null>(() =>
@@ -147,6 +158,7 @@ function App() {
   const seDeconnecter = async () => {
     await deconnecter()
     oublierUtilisateur()
+    void rafraichirPanier()
     revenirAccueil()
   }
 
@@ -406,7 +418,10 @@ function App() {
             element={
               <Inscription
                 onAccueil={revenirAccueil}
-                onInscrit={revenirAccueil}
+                onInscrit={() => {
+                  void rafraichirPanier()
+                  revenirAccueil()
+                }}
                 onConnexion={() => navigate(chemins.connexion)}
               />
             }
@@ -416,7 +431,10 @@ function App() {
             element={
               <Connexion
                 onAccueil={revenirAccueil}
-                onConnecte={() => navigate(chemins.profil)}
+                onConnecte={() => {
+                  void rafraichirPanier()
+                  navigate(chemins.profil)
+                }}
                 onInscription={() => navigate(chemins.inscription)}
               />
             }
