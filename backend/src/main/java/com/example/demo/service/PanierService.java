@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.model.LignePanier;
 import com.example.demo.model.Panier;
 import com.example.demo.model.Produit;
+import com.example.demo.repository.LignePanierRepository;
 import com.example.demo.repository.PanierRepository;
 import com.example.demo.repository.ProduitRepository;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 // Panier (US8, US9). Étape 2 : retrouver le bon panier. Étape 3 : ajouter.
+// Étape 4 : modifier la quantité, retirer une ligne.
 //
 // Le service ne connaît pas HTTP : le controller lit la session
 // (SessionUtilisateur, SessionPanier) et lui passe les deux ids.
@@ -21,11 +23,14 @@ public class PanierService {
 
     private final PanierRepository panierRepository;
     private final ProduitRepository produitRepository;
+    private final LignePanierRepository lignePanierRepository;
 
     public PanierService(PanierRepository panierRepository,
-                         ProduitRepository produitRepository) {
+                         ProduitRepository produitRepository,
+                         LignePanierRepository lignePanierRepository) {
         this.panierRepository = panierRepository;
         this.produitRepository = produitRepository;
+        this.lignePanierRepository = lignePanierRepository;
     }
 
     // Le panier actuel, sans jamais en créer un : un simple GET /api/panier
@@ -84,5 +89,40 @@ public class PanierService {
         // saveAndFlush : la nouvelle ligne reçoit son id tout de suite, et
         // le front en a besoin pour la modifier ou la retirer ensuite.
         return panierRepository.saveAndFlush(panier);
+    }
+
+    // US8 : change la quantité d'une ligne et renvoie le panier à jour.
+    // Erreurs : QuantiteInvalideException hors de 1 à 99 (400),
+    // LigneIntrouvableException si la ligne n'est pas dans CE panier (404).
+    @Transactional
+    public Panier modifierQuantite(Long idUtilisateur, Long idPanierVisiteur,
+                                   Long ligneId, int quantite) {
+        if (quantite < LignePanier.QUANTITE_MIN || quantite > LignePanier.QUANTITE_MAX) {
+            throw new QuantiteInvalideException();
+        }
+        LignePanier ligne = ligneDuPanier(idUtilisateur, idPanierVisiteur, ligneId);
+        ligne.setQuantite(quantite);
+        return panierRepository.saveAndFlush(ligne.getPanier());
+    }
+
+    // US8 : retire une ligne et renvoie le panier à jour (vide s'il ne
+    // restait qu'elle : le panier lui-même est gardé).
+    // Erreur : LigneIntrouvableException si la ligne n'est pas dans CE panier (404).
+    @Transactional
+    public Panier retirer(Long idUtilisateur, Long idPanierVisiteur, Long ligneId) {
+        LignePanier ligne = ligneDuPanier(idUtilisateur, idPanierVisiteur, ligneId);
+        Panier panier = ligne.getPanier();
+        // orphanRemoval : la retirer de la liste la supprime en base
+        panier.getLignes().remove(ligne);
+        return panierRepository.saveAndFlush(panier);
+    }
+
+    // La ligne, cherchée UNIQUEMENT dans le panier de la session. Pas de
+    // panier, ligne inexistante ou ligne d'un autre panier : même 404.
+    private LignePanier ligneDuPanier(Long idUtilisateur, Long idPanierVisiteur, Long ligneId) {
+        Panier panier = trouver(idUtilisateur, idPanierVisiteur)
+                .orElseThrow(LigneIntrouvableException::new);
+        return lignePanierRepository.findByIdAndPanier_Id(ligneId, panier.getId())
+                .orElseThrow(LigneIntrouvableException::new);
     }
 }

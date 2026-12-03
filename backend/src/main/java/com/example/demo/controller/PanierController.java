@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.AjoutPanierRequete;
+import com.example.demo.dto.ModificationQuantiteRequete;
 import com.example.demo.dto.PanierReponse;
 import com.example.demo.model.Panier;
 import com.example.demo.service.PanierService;
@@ -11,7 +12,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,6 +63,29 @@ public class PanierController {
             SessionPanier.memoriser(requete, panier.getId());
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(PanierReponse.depuis(panier));
+    }
+
+    // PATCH /api/panier/lignes/{id} {"quantite": 2} : nouvelle quantité.
+    //  - 200 avec le panier à jour ;
+    //  - 400 si la quantité manque ou sort de 1 à 99 ;
+    //  - 404 si la ligne n'est pas dans le panier de la session.
+    // PATCH et non PUT : on ne change qu'un champ de la ligne.
+    @PatchMapping("/api/panier/lignes/{id}")
+    public PanierReponse modifierQuantite(HttpServletRequest requete,
+                                          @PathVariable Long id,
+                                          @Valid @RequestBody ModificationQuantiteRequete modification) {
+        return PanierReponse.depuis(panierService.modifierQuantite(
+                idUtilisateur(requete), idPanierVisiteur(requete), id, modification.quantite()));
+    }
+
+    // DELETE /api/panier/lignes/{id} : retire la ligne.
+    //  - 200 avec le panier à jour (et non 204 : le front a besoin du
+    //    nouveau total) ;
+    //  - 404 si la ligne n'est pas dans le panier de la session.
+    @DeleteMapping("/api/panier/lignes/{id}")
+    public PanierReponse retirer(HttpServletRequest requete, @PathVariable Long id) {
+        return PanierReponse.depuis(panierService.retirer(
+                idUtilisateur(requete), idPanierVisiteur(requete), id));
     }
 
     private static Long idUtilisateur(HttpServletRequest requete) {

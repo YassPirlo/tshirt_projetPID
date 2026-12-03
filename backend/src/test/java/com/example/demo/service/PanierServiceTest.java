@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.model.LignePanier;
 import com.example.demo.model.Panier;
 import com.example.demo.model.Produit;
+import com.example.demo.repository.LignePanierRepository;
 import com.example.demo.repository.PanierRepository;
 import com.example.demo.repository.ProduitRepository;
 
@@ -35,6 +36,9 @@ class PanierServiceTest {
 
     @Mock
     private ProduitRepository produitRepository;
+
+    @Mock
+    private LignePanierRepository lignePanierRepository;
 
     @InjectMocks
     private PanierService panierService;
@@ -167,5 +171,64 @@ class PanierServiceTest {
                 .isInstanceOf(ProduitIntrouvableException.class);
         verify(panierRepository, never()).save(any());
         verify(panierRepository, never()).saveAndFlush(any());
+    }
+
+    // ---- Étape 4 : modifier la quantité, retirer une ligne ----
+
+    // Le panier 5 du membre 7, avec une ligne 12 (T-shirt bleu, quantité 1)
+    private LignePanier ligne12DuPanierDuMembre7() {
+        Panier panier = new Panier(7L);
+        ReflectionTestUtils.setField(panier, "id", 5L);
+        LignePanier ligne = new LignePanier(panier, produit(3L, "21.99"), 1);
+        ReflectionTestUtils.setField(ligne, "id", 12L);
+        panier.getLignes().add(ligne);
+        when(panierRepository.findByUtilisateurId(7L)).thenReturn(Optional.of(panier));
+        return ligne;
+    }
+
+    @Test
+    void modifieLaQuantite() {
+        LignePanier ligne = ligne12DuPanierDuMembre7();
+        when(lignePanierRepository.findByIdAndPanier_Id(12L, 5L)).thenReturn(Optional.of(ligne));
+
+        panierService.modifierQuantite(7L, null, 12L, 4);
+
+        assertThat(ligne.getQuantite()).isEqualTo(4);
+    }
+
+    @Test
+    void refuseUneQuantiteHorsBornesSansRienChercher() {
+        assertThatThrownBy(() -> panierService.modifierQuantite(7L, null, 12L, 0))
+                .isInstanceOf(QuantiteInvalideException.class);
+        assertThatThrownBy(() -> panierService.modifierQuantite(7L, null, 12L, 100))
+                .isInstanceOf(QuantiteInvalideException.class);
+        verify(lignePanierRepository, never()).findByIdAndPanier_Id(any(), any());
+    }
+
+    @Test
+    void uneLigneDUnAutrePanierEstIntrouvable() {
+        ligne12DuPanierDuMembre7();
+        // La ligne 40 existe peut-être, mais pas dans le panier 5
+        when(lignePanierRepository.findByIdAndPanier_Id(40L, 5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> panierService.retirer(7L, null, 40L))
+                .isInstanceOf(LigneIntrouvableException.class);
+    }
+
+    @Test
+    void sansPanierLaLigneEstIntrouvable() {
+        assertThatThrownBy(() -> panierService.retirer(null, null, 12L))
+                .isInstanceOf(LigneIntrouvableException.class);
+    }
+
+    @Test
+    void retireLaLigneDuPanier() {
+        LignePanier ligne = ligne12DuPanierDuMembre7();
+        when(lignePanierRepository.findByIdAndPanier_Id(12L, 5L)).thenReturn(Optional.of(ligne));
+        when(panierRepository.saveAndFlush(ligne.getPanier())).thenReturn(ligne.getPanier());
+
+        Panier panier = panierService.retirer(7L, null, 12L);
+
+        assertThat(panier.getLignes()).isEmpty();
     }
 }

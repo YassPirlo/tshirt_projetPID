@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.dto.ErreurReponse;
 import com.example.demo.service.AdresseInvalideException;
 import com.example.demo.service.EmailDejaUtiliseException;
+import com.example.demo.service.LigneIntrouvableException;
 import com.example.demo.service.MotDePasseIncorrectException;
 import com.example.demo.service.ProduitIntrouvableException;
 import com.example.demo.service.QuantiteInvalideException;
@@ -63,6 +64,15 @@ public class GestionnaireErreurs {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(new ErreurReponse("Ce produit n'existe pas"));
+    }
+
+    // Sprint 3 : modifier ou retirer une ligne qui n'est pas dans le panier
+    // de la session (inexistante, ou celle d'un autre)
+    @ExceptionHandler(LigneIntrouvableException.class)
+    public ResponseEntity<ErreurReponse> ligneIntrouvable(LigneIntrouvableException exception) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(new ErreurReponse("Cette ligne n'est pas dans votre panier"));
     }
 
     // Sprint 3 : quantité d'une ligne du panier hors de 1 à 99. Le message
