@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { formaterPrix, type Categorie, type Produit } from '../api'
+import { usePanier } from '../ContextePanier'
+import { chemins } from '../chemins'
 
 type Props = {
   categorie: Categorie
@@ -11,7 +14,8 @@ type Props = {
 }
 
 // Détail d'un produit (US3) : image, marque, nom et prix,
-// affiché sans recharger la page.
+// affiché sans recharger la page. Le bouton « Ajouter au panier » (US9)
+// envoie le produit au panier puis ouvre la page Panier.
 function FicheProduit({
   categorie,
   produit,
@@ -21,6 +25,27 @@ function FicheProduit({
   onRetour,
 }: Props) {
   const [imageCassee, setImageCassee] = useState(false)
+  const { ajouter } = usePanier()
+  const navigate = useNavigate()
+  // envoi : vrai pendant l'appel au serveur, le bouton est alors désactivé
+  // pour qu'un double clic n'ajoute pas le produit deux fois
+  const [envoi, setEnvoi] = useState(false)
+  const [erreurAjout, setErreurAjout] = useState<string | null>(null)
+
+  const ajouterAuPanier = async (produitId: number) => {
+    setEnvoi(true)
+    setErreurAjout(null)
+    try {
+      await ajouter(produitId)
+      // Le backlog demande d'afficher le panier après l'ajout
+      navigate(chemins.panier)
+    } catch {
+      setErreurAjout(
+        "Impossible d'ajouter ce produit au panier. Vérifiez votre connexion, puis réessayez.",
+      )
+      setEnvoi(false)
+    }
+  }
 
   return (
     <section className="fiche" aria-labelledby="titre-produit">
@@ -101,6 +126,21 @@ function FicheProduit({
                   )}
                 </dl>
               )}
+
+              {erreurAjout && (
+                <p className="message message--erreur" role="alert">
+                  {erreurAjout}
+                </p>
+              )}
+
+              <button
+                type="button"
+                className="bouton"
+                disabled={envoi}
+                onClick={() => ajouterAuPanier(produit.id)}
+              >
+                {envoi ? 'Ajout…' : 'Ajouter au panier'}
+              </button>
 
               <button
                 type="button"

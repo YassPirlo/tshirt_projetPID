@@ -9,9 +9,10 @@
 
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { BrowserRouter } from 'react-router'
+import { BrowserRouter, MemoryRouter } from 'react-router'
 import App from '../App'
 import { FournisseurAuth } from '../FournisseurAuth'
+import { FournisseurPanier } from '../FournisseurPanier'
 
 // Affiche toute l'application, contexte d'authentification et routeur
 // compris, comme dans main.tsx.
@@ -23,9 +24,11 @@ export function rendreApp(adresse = '/') {
   window.history.replaceState(null, '', adresse)
   return render(
     <FournisseurAuth>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <FournisseurPanier>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </FournisseurPanier>
     </FournisseurAuth>,
   )
 }
@@ -33,4 +36,15 @@ export function rendreApp(adresse = '/') {
 // Affiche un composant isolé qui a besoin de useAuth().
 export function rendreAvecAuth(contenu: ReactNode) {
   return render(<FournisseurAuth>{contenu}</FournisseurAuth>)
+}
+
+// Affiche un composant isolé qui a besoin de usePanier() (US8, US9).
+// MemoryRouter : le composant peut contenir des liens (<Link>) sans
+// toucher à la vraie barre d'adresse.
+export function rendreAvecPanier(contenu: ReactNode) {
+  return render(
+    <FournisseurPanier>
+      <MemoryRouter>{contenu}</MemoryRouter>
+    </FournisseurPanier>,
+  )
 }

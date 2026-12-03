@@ -870,6 +870,17 @@ main {
   text-underline-offset: 3px;
 }
 
+/* Un lien qui a l'allure d'un bouton (« Passer la commande » du panier)
+   garde les couleurs du bouton : sans ces règles, la règle ci-dessus lui
+   donne la couleur du texte, identique à son fond, et il paraît vide */
+.page-texte a.bouton {
+  color: var(--blanc);
+}
+
+.page-texte a.bouton:hover {
+  color: var(--encre);
+}
+
 .page-texte .bouton {
   margin-top: 16px;
 }
