@@ -5,8 +5,10 @@ import com.example.demo.service.AdresseInvalideException;
 import com.example.demo.service.EmailDejaUtiliseException;
 import com.example.demo.service.LigneIntrouvableException;
 import com.example.demo.service.MotDePasseIncorrectException;
+import com.example.demo.service.PanierVideException;
 import com.example.demo.service.ProduitIntrouvableException;
 import com.example.demo.service.QuantiteInvalideException;
+import com.example.demo.service.TransporteurInconnuException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -82,6 +84,23 @@ public class GestionnaireErreurs {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new ErreurReponse(exception.getMessage()));
+    }
+
+    // Sprint 3 : commande demandée avec un panier vide
+    @ExceptionHandler(PanierVideException.class)
+    public ResponseEntity<ErreurReponse> panierVide(PanierVideException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(new ErreurReponse("Votre panier est vide"));
+    }
+
+    // Sprint 3 : code de transporteur inconnu. Message fixe : on ne renvoie
+    // pas le code reçu.
+    @ExceptionHandler(TransporteurInconnuException.class)
+    public ResponseEntity<ErreurReponse> transporteurInconnu(TransporteurInconnuException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(new ErreurReponse("Mode de livraison inconnu"));
     }
 
     // Déclenché quand un @Valid échoue : champ vide, email mal formé, mot de
