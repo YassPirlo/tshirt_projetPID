@@ -13,6 +13,7 @@ import java.util.Optional;
 
 // Panier (US8, US9). Étape 2 : retrouver le bon panier. Étape 3 : ajouter.
 // Étape 4 : modifier la quantité, retirer une ligne.
+// Étape 5 : garder le panier du visiteur à la connexion et à l'inscription.
 //
 // Le service ne connaît pas HTTP : le controller lit la session
 // (SessionUtilisateur, SessionPanier) et lui passe les deux ids.
@@ -124,5 +125,46 @@ public class PanierService {
                 .orElseThrow(LigneIntrouvableException::new);
         return lignePanierRepository.findByIdAndPanier_Id(ligneId, panier.getId())
                 .orElseThrow(LigneIntrouvableException::new);
+    }
+
+    // US8 : le visiteur se connecte (ou s'inscrit). Son panier n'est pas
+    // perdu :
+    //  - pas de panier de visiteur : rien à faire ;
+    //  - le membre n'a pas encore de panier : celui du visiteur devient le
+    //    sien ;
+    //  - le membre a déjà un panier (rempli lors d'une visite précédente) :
+    //    les deux sont FUSIONNÉS. Même produit : quantités additionnées,
+    //    sans dépasser 99. Les autres produits sont ajoutés. Le panier du
+    //    visiteur est ensuite supprimé.
+    //
+    // À appeler AVANT SessionUtilisateur.ouvrir() pour lire l'id du panier
+    // dans la session (ouvrir() la détruit), ou juste après avec l'id lu avant.
+    @Transactional
+    public void rattacher(Long idPanierVisiteur, Long idUtilisateur) {
+        if (idPanierVisiteur == null || idUtilisateur == null) {
+            return;
+        }
+        Panier visiteur = trouver(null, idPanierVisiteur).orElse(null);
+        if (visiteur == null) {
+            return;
+        }
+
+        Panier membre = panierRepository.findByUtilisateurId(idUtilisateur).orElse(null);
+        if (membre == null) {
+            visiteur.setUtilisateurId(idUtilisateur);
+            panierRepository.save(visiteur);
+            return;
+        }
+
+        for (LignePanier ligne : visiteur.getLignes()) {
+            membre.ligneDuProduit(ligne.getProduit().getId()).ifPresentOrElse(
+                    existante -> existante.setQuantite(Math.min(
+                            existante.getQuantite() + ligne.getQuantite(),
+                            LignePanier.QUANTITE_MAX)),
+                    () -> membre.getLignes().add(
+                            new LignePanier(membre, ligne.getProduit(), ligne.getQuantite())));
+        }
+        panierRepository.save(membre);
+        panierRepository.delete(visiteur);
     }
 }

@@ -3,7 +3,9 @@ package com.example.demo.controller;
 import com.example.demo.dto.InscriptionRequete;
 import com.example.demo.dto.UtilisateurReponse;
 import com.example.demo.model.Utilisateur;
+import com.example.demo.service.PanierService;
 import com.example.demo.service.UtilisateurService;
+import com.example.demo.session.SessionPanier;
 import com.example.demo.session.SessionUtilisateur;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,10 +33,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class InscriptionController {
 
     private final UtilisateurService utilisateurService;
+    private final PanierService panierService;
 
     // Injection par constructeur, comme ProduitController avec ProduitService.
-    public InscriptionController(UtilisateurService utilisateurService) {
+    public InscriptionController(UtilisateurService utilisateurService,
+                                 PanierService panierService) {
         this.utilisateurService = utilisateurService;
+        this.panierService = panierService;
     }
 
     // POST /api/inscription
@@ -48,6 +53,12 @@ public class InscriptionController {
             HttpServletRequest requeteHttp) {
 
         Utilisateur utilisateur = utilisateurService.inscrire(requete);
+
+        // US8 : le panier rempli avant l'inscription devient celui du
+        // nouveau compte. Son id est lu AVANT ouvrir(), qui détruit
+        // l'ancienne session.
+        panierService.rattacher(
+                SessionPanier.idPanier(requeteHttp).orElse(null), utilisateur.getId());
 
         // Le backlog demande qu'une fois inscrit, le visiteur soit connecté
         // (« Bienvenue, <prénom> » sur toutes les pages). On ouvre donc la
