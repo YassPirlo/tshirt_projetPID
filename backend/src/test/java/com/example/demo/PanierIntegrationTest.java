@@ -212,6 +212,38 @@ class PanierIntegrationTest {
                 .andExpect(jsonPath("$.lignes[0].quantite").value(1));
     }
 
+    // Semaine 2 (Loïc) : 1 et 99 sont les bornes, elles sont acceptées
+    @Test
+    void accepteLesQuantites1Et99() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        Integer ligne = ajouterEtLireLaLigne(session, 3);
+
+        modifier(session, ligne, "{\"quantite\": 99}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lignes[0].quantite").value(99))
+                .andExpect(jsonPath("$.nombreArticles").value(99));
+
+        modifier(session, ligne, "{\"quantite\": 1}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lignes[0].quantite").value(1))
+                .andExpect(jsonPath("$.total").value(21.99));
+    }
+
+    // Semaine 2 (Loïc) : le panier modifié est bien enregistré, pas
+    // seulement renvoyé : une nouvelle lecture donne la même chose
+    @Test
+    void laQuantiteModifieeEstEnregistree() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        Integer ligne = ajouterEtLireLaLigne(session, 3);
+
+        modifier(session, ligne, "{\"quantite\": 4}").andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/panier").session(session))
+                .andExpect(jsonPath("$.lignes[0].quantite").value(4))
+                .andExpect(jsonPath("$.nombreArticles").value(4))
+                .andExpect(jsonPath("$.total").value(87.96));
+    }
+
     @Test
     void retireUneLigne() throws Exception {
         MockHttpSession session = new MockHttpSession();
