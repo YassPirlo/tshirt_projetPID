@@ -1,5 +1,8 @@
 import type { Categorie, Utilisateur } from '../api'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { chemins } from '../chemins'
+import { usePanier } from '../ContextePanier'
 import {
   IconeCompte,
   IconeFavoris,
@@ -26,14 +29,13 @@ type Props = {
   onDeconnexion: () => Promise<void>
 }
 
-// Actions encore sans US : favoris et panier (US8, US9).
-// La recherche et le compte sont écrits à la main plus bas, le premier
-// parce qu'il garde sa place dans l'ordre, le second parce qu'il est
-// désormais cliquable.
-const actionsInactives = [
-  { nom: 'Favoris', Icone: IconeFavoris },
-  { nom: 'Panier', Icone: IconePanier },
-]
+// Nom accessible de l'icône du panier (US8) : « Panier, 3 articles ».
+// Le nombre est dans le nom du bouton, la pastille n'est qu'un repère
+// visuel.
+function nomBoutonPanier(nombreArticles: number) {
+  if (nombreArticles === 0) return 'Panier, vide'
+  return `Panier, ${nombreArticles} ${nombreArticles > 1 ? 'articles' : 'article'}`
+}
 
 // En-tête classique de boutique : logo à gauche, catégories au centre
 // (US1), actions à droite.
@@ -50,6 +52,11 @@ function EnTete({
   onDeconnexion,
 }: Props) {
   const connecte = utilisateur !== null
+  // US8 : le panier est lu par FournisseurPanier, l'en-tête n'en montre
+  // que le nombre d'articles
+  const { panier } = usePanier()
+  const navigate = useNavigate()
+  const nomPanier = nomBoutonPanier(panier.nombreArticles)
   // Le bouton se bloque pendant l'appel (pas de double clic) et un message
   // s'affiche si le serveur refuse : on reste alors connecté.
   const [deconnexionEnCours, setDeconnexionEnCours] = useState(false)
@@ -170,18 +177,36 @@ function EnTete({
               <IconeCompte />
             </button>
           </li>
-          {actionsInactives.map(({ nom, Icone }) => (
-            <li key={nom}>
-              <button
-                type="button"
-                aria-label={nom}
-                aria-disabled="true"
-                title={nom + ' (bientôt disponible)'}
-              >
-                <Icone />
-              </button>
-            </li>
-          ))}
+          <li>
+            {/* Favoris : encore sans US */}
+            <button
+              type="button"
+              aria-label="Favoris"
+              aria-disabled="true"
+              title="Favoris (bientôt disponible)"
+            >
+              <IconeFavoris />
+            </button>
+          </li>
+          <li>
+            {/* US8 : le panier, depuis n'importe quelle page. La pastille
+                est cachée aux lecteurs d'écran : le nombre est déjà dans
+                le nom du bouton (« Panier, 3 articles »). */}
+            <button
+              type="button"
+              className="entete-panier"
+              aria-label={nomPanier}
+              title={nomPanier}
+              onClick={() => navigate(chemins.panier)}
+            >
+              <IconePanier />
+              {panier.nombreArticles > 0 && (
+                <span className="entete-pastille" aria-hidden="true">
+                  {panier.nombreArticles > 99 ? '99+' : panier.nombreArticles}
+                </span>
+              )}
+            </button>
+          </li>
         </ul>
       </div>
     </header>

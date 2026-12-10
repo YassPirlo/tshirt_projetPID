@@ -24,11 +24,12 @@ export type ValeurContextePanier = {
   // inscription : le panier du visiteur vient d'être rattaché au compte.
   rafraichirPanier: () => Promise<void>
   // Les trois actions envoient la demande au serveur, puis remplacent le
-  // panier par celui qu'il renvoie. Elles lèvent une erreur si le serveur
-  // refuse : c'est à la page de l'afficher.
-  ajouter: (produitId: number) => Promise<void>
-  modifier: (ligneId: number, quantite: number) => Promise<void>
-  retirer: (ligneId: number) => Promise<void>
+  // panier par celui qu'il renvoie, et le rendent aussi (la page Panier
+  // s'en sert pour annoncer le nouveau total). Elles lèvent une erreur si
+  // le serveur refuse : c'est à la page de l'afficher.
+  ajouter: (produitId: number) => Promise<Panier>
+  modifier: (ligneId: number, quantite: number) => Promise<Panier>
+  retirer: (ligneId: number) => Promise<Panier>
 }
 
 export const ContextePanier = createContext<ValeurContextePanier | null>(null)

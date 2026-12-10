@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import Panier from './Panier'
@@ -46,6 +46,50 @@ function simulerBack(panier: TypePanier | null) {
     ),
   )
 }
+
+// Faux back complet pour les boutons « − », « + » et « Retirer » :
+// GET répond le panier de départ, PATCH et DELETE la réponse donnée
+// (ou une erreur 500 si aucune n'est donnée).
+function simulerBackActions(
+  depart: TypePanier,
+  reponses: { modification?: TypePanier; retrait?: TypePanier },
+) {
+  const faux = vi.fn(async (_url: string, options?: RequestInit) => {
+    const methode = options?.method ?? 'GET'
+    const reponse =
+      methode === 'PATCH'
+        ? reponses.modification
+        : methode === 'DELETE'
+          ? reponses.retrait
+          : depart
+    return reponse
+      ? new Response(JSON.stringify(reponse), { status: 200 })
+      : new Response('{}', { status: 500 })
+  })
+  vi.stubGlobal('fetch', faux)
+  return faux
+}
+
+// Le T-shirt bleu passe de 2 à 3
+const apresPlus: TypePanier = {
+  lignes: [
+    { ...deuxProduits.lignes[0], quantite: 3, total: 65.97 },
+    deuxProduits.lignes[1],
+  ],
+  nombreArticles: 4,
+  total: 90.96,
+}
+
+// Le T-shirt bleu est retiré
+const apresRetrait: TypePanier = {
+  lignes: [deuxProduits.lignes[1]],
+  nombreArticles: 1,
+  total: 24.99,
+}
+
+// La zone cachée qui annonce les changements aux lecteurs d'écran
+const annonce = (container: HTMLElement) =>
+  container.querySelector('[aria-live="polite"]') as HTMLElement
 
 function afficher() {
   const onAccueil = vi.fn()
@@ -138,6 +182,147 @@ describe('Panier (US8)', () => {
     simulerBack(deuxProduits)
     const { container } = afficher()
     await screen.findByRole('table')
+
+    expect(await problemesAccessibilite(container)).toEqual([])
+  })
+})
+
+describe('Modifier la quantité et retirer un produit (US8)', () => {
+  it('chaque bouton a un nom accessible complet', async () => {
+    simulerBack(deuxProduits)
+    afficher()
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Diminuer la quantité de T-shirt bleu',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Augmenter la quantité de T-shirt bleu',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Retirer T-shirt bleu du panier' }),
+    ).toBeInTheDocument()
+  })
+
+  it('« + » envoie la nouvelle quantité et annonce le nouveau total', async () => {
+    const faux = simulerBackActions(deuxProduits, { modification: apresPlus })
+    const { container } = afficher()
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Augmenter la quantité de T-shirt bleu',
+      }),
+    )
+
+    await waitFor(() =>
+      expect(texte(annonce(container))).toBe(
+        'T-shirt bleu : quantité 3. Total du panier : 90,96 €.',
+      ),
+    )
+    const appel = faux.mock.calls.find(
+      ([, options]) => options?.method === 'PATCH',
+    )
+    expect(appel?.[0]).toBe('/api/panier/lignes/12')
+    expect(JSON.parse(String(appel?.[1]?.body))).toEqual({ quantite: 3 })
+
+    // Le tableau affiche les valeurs renvoyées par le serveur
+    const total = screen.getByRole('rowheader', { name: 'Total du panier' })
+    expect(texte(total.closest('tr')!)).toContain('90,96 €')
+  })
+
+  it('« − » ne descend pas sous 1 : il faut utiliser « Retirer »', async () => {
+    const faux = simulerBackActions(deuxProduits, {})
+    afficher()
+
+    // Le T-shirt gris slim est en 1 exemplaire
+    const moins = await screen.findByRole('button', {
+      name: 'Diminuer la quantité de T-shirt gris slim',
+    })
+    expect(moins).toHaveAttribute('aria-disabled', 'true')
+
+    await userEvent.click(moins)
+    expect(
+      faux.mock.calls.some(([, options]) => options?.method === 'PATCH'),
+    ).toBe(false)
+  })
+
+  it('« Retirer » enlève la ligne et garde le focus dans le tableau', async () => {
+    const faux = simulerBackActions(deuxProduits, { retrait: apresRetrait })
+    const { container } = afficher()
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Retirer T-shirt bleu du panier',
+      }),
+    )
+
+    // La ligne a disparu, le focus est sur la ligne qui a pris sa place
+    const suivant = await screen.findByRole('button', {
+      name: 'Retirer T-shirt gris slim du panier',
+    })
+    await waitFor(() => expect(suivant).toHaveFocus())
+    expect(screen.queryByText('T-shirt bleu')).not.toBeInTheDocument()
+    expect(texte(annonce(container))).toBe(
+      'T-shirt bleu retiré du panier. Total du panier : 24,99 €.',
+    )
+
+    const appel = faux.mock.calls.find(
+      ([, options]) => options?.method === 'DELETE',
+    )
+    expect(appel?.[0]).toBe('/api/panier/lignes/12')
+  })
+
+  it('retirer le dernier produit met le focus sur « Continuer mes achats »', async () => {
+    const unProduit: TypePanier = apresRetrait
+    simulerBackActions(unProduit, { retrait: PANIER_VIDE })
+    const { container } = afficher()
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Retirer T-shirt gris slim du panier',
+      }),
+    )
+
+    const continuer = await screen.findByRole('button', {
+      name: 'Continuer mes achats',
+    })
+    await waitFor(() => expect(continuer).toHaveFocus())
+    expect(texte(annonce(container))).toBe(
+      'T-shirt gris slim retiré du panier. Votre panier est vide.',
+    )
+  })
+
+  it('affiche une erreur en role="alert" si le serveur refuse', async () => {
+    simulerBackActions(deuxProduits, {})
+    afficher()
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Augmenter la quantité de T-shirt bleu',
+      }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Impossible de modifier la quantité.',
+    )
+    // Le panier affiché ne change pas
+    const total = screen.getByRole('rowheader', { name: 'Total du panier' })
+    expect(texte(total.closest('tr')!)).toContain('68,97 €')
+  })
+
+  it('ne présente aucun problème d’accessibilité après une action', async () => {
+    simulerBackActions(deuxProduits, { modification: apresPlus })
+    const { container } = afficher()
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Augmenter la quantité de T-shirt bleu',
+      }),
+    )
+    await waitFor(() => expect(texte(annonce(container))).not.toBe(''))
 
     expect(await problemesAccessibilite(container)).toEqual([])
   })
