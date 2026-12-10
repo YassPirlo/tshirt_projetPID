@@ -54,7 +54,7 @@ function simulerBackActions(
   depart: TypePanier,
   reponses: { modification?: TypePanier; retrait?: TypePanier },
 ) {
-  const faux = vi.fn(async (url: string, options?: RequestInit) => {
+  const faux = vi.fn(async (_url: string, options?: RequestInit) => {
     const methode = options?.method ?? 'GET'
     const reponse =
       methode === 'PATCH'
