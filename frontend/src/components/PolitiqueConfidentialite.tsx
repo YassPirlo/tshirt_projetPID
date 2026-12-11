@@ -33,12 +33,12 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
         <a href={`mailto:${emailContact}`}>{emailContact}</a>.
       </p>
 
-      <h2>Quelles données collectons-nous aujourd'hui ?</h2>
+      <h2>Quelles données collectons-nous ?</h2>
       <p>
         <strong>Si vous naviguez sans compte, aucune donnée personnelle.</strong>{' '}
-        Le site n'utilise aucun cookie publicitaire et ne fait appel à aucun
-        service extérieur : la police de caractères et les images sont
-        hébergées avec le site.
+        Le site n'utilise aucun cookie publicitaire. La police de caractères
+        et les images sont hébergées avec le site. Le seul service extérieur
+        est Stripe, et uniquement sur la page Paiement (voir plus bas).
       </p>
       <p>
         <strong>Si vous créez un compte</strong>, nous enregistrons votre
@@ -66,27 +66,62 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
       </p>
       <p>
         Votre navigateur garde votre choix sur les cookies et, si vous êtes
-        connecté, un cookie de session. Le détail est dans la page{' '}
+        connecté ou si vous avez rempli un panier, un cookie de session. Le
+        détail est dans la page{' '}
         <button type="button" className="lien" onClick={onCookies}>
           Cookies
         </button>
         .
       </p>
 
-      <h2>Et quand vous pourrez commander ?</h2>
+      <h2>Votre panier</h2>
       <p>
-        Le panier, le paiement et la livraison arriveront dans les prochaines
-        versions. Nous demanderons alors uniquement ce qui est nécessaire pour
-        traiter votre commande : l'historique de vos commandes et, si elle
-        diffère de celle de votre compte, une adresse de livraison. Vos données de paiement
-        seront traitées par le prestataire de paiement, pas par FACE.
+        Le panier contient les articles choisis et leur quantité. Sans compte,
+        il est rattaché à votre visite par le cookie de session et n'est plus
+        accessible quand la session se termine. Avec un compte, il est
+        rattaché à votre compte et conservé tant que celui-ci existe, pour que
+        vous le retrouviez à votre prochaine connexion.
+      </p>
+
+      <h2>Quand vous commandez</h2>
+      <p>
+        Nous enregistrons avec la commande votre prénom, votre nom, votre
+        adresse e-mail et votre <strong>adresse de livraison</strong> (rue,
+        code postal et localité, pays). L'adresse de livraison est{' '}
+        <strong>gardée avec la commande</strong> : si vous modifiez plus tard
+        l'adresse de votre profil, la commande garde celle où elle a été
+        livrée. Nous enregistrons aussi les articles commandés (nom, prix et
+        quantité au moment de la commande), le mode de livraison, les frais de
+        port, le total, le moyen de paiement et la référence du paiement.
       </p>
       <p>
-        Ces données serviront à exécuter votre commande (article 6.1.b du RGPD)
-        et à respecter nos obligations comptables (article 6.1.c). Elles ne
-        seront jamais vendues. Cette page sera mise à jour avant la mise en
-        ligne de ces fonctionnalités, avec la durée de conservation de chaque
-        donnée.
+        Ces données servent à préparer et livrer votre commande (article 6.1.b
+        du RGPD) et à respecter nos obligations comptables (article 6.1.c).
+        Elles sont conservées pendant la durée imposée par ces obligations,
+        puis supprimées. Elles ne sont jamais vendues. Si vous avez un compte,
+        vous retrouvez vos commandes dans la page Mes commandes.
+      </p>
+
+      <h2>Le paiement</h2>
+      <p>
+        Les paiements par carte et par Bancontact sont traités par{' '}
+        <strong>Stripe</strong>. <strong>Stripe reçoit vos données de
+        paiement</strong> (numéro de carte ou données Bancontact) directement
+        dans son formulaire, ainsi que le montant à payer : ces données ne
+        passent jamais par le serveur de FACE, qui ne reçoit que la référence
+        du paiement et sa confirmation. Stripe est responsable des données
+        qu'il reçoit, selon sa propre{' '}
+        <a href="https://stripe.com/fr-be/privacy" target="_blank" rel="noreferrer">
+          politique de confidentialité
+        </a>
+        . Pour détecter la fraude, Stripe dépose aussi des cookies sur la page
+        Paiement : ils sont décrits dans la page Cookies.
+      </p>
+      <p>
+        FACE est un projet d'école : Stripe fonctionne en mode test, aucun
+        paiement n'est réellement encaissé, et les paiements par PayPal,
+        virement et Paysafecard sont simulés, sans aucune donnée envoyée à ces
+        services.
       </p>
 
       <h2>Vos droits</h2>

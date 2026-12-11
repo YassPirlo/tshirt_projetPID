@@ -1,3 +1,4 @@
+import { formaterPrix } from '../api'
 import { infosLegales } from '../infosLegales'
 
 type Props = {
@@ -10,8 +11,27 @@ type Props = {
 // conditions générales de vente » de l'inscription renvoie ici.
 //
 // FACE est un projet d'école : ces conditions décrivent ce que serait la
-// vente si la boutique était réelle. Elles seront complétées quand le
-// panier, la livraison et le paiement seront développés (US8 à US11).
+// vente si la boutique était réelle. Elles reprennent les vrais moyens de
+// paiement (US10) et les vrais transporteurs (US11) du site.
+
+// Les modes de livraison et leurs frais, tels que le serveur les applique
+// (backend : model/Transporteur.java). Si un frais change là-bas, il faut
+// le changer ici aussi : c'est un engagement envers le client.
+const transporteurs = [
+  { nom: 'bpost à domicile', delai: '2 à 3 jours ouvrables', frais: 4.95 },
+  { nom: 'Point relais bpost', delai: '2 à 4 jours ouvrables', frais: 3.5 },
+  { nom: 'Retrait en magasin', delai: 'dès le lendemain', frais: 0 },
+]
+
+// Les moyens de paiement proposés sur la page Paiement (US10)
+const moyensDePaiement = [
+  'Carte de crédit',
+  'Carte de débit',
+  'Bancontact',
+  'PayPal',
+  'Virement bancaire',
+  'Paysafecard',
+]
 function ConditionsGenerales({ onAccueil, onConfidentialite }: Props) {
   const { responsable, emailContact, miseAJour } = infosLegales
 
@@ -59,23 +79,61 @@ function ConditionsGenerales({ onAccueil, onConfidentialite }: Props) {
 
       <h2>4. Commande</h2>
       <p>
-        Vous ajoutez les articles à votre panier, choisissez la livraison,
-        vérifiez le récapitulatif puis payez. La vente est conclue quand le
-        paiement est confirmé ; un récapitulatif de la commande vous est
-        alors envoyé.
+        Vous ajoutez les articles à votre panier, indiquez votre adresse de
+        livraison, choisissez le mode de livraison, vérifiez le récapitulatif
+        puis payez. Un compte n’est pas obligatoire pour commander. La vente
+        est conclue quand le paiement est confirmé : la page de confirmation
+        affiche alors votre commande. Si vous avez un compte, elle reste
+        visible dans la page Mes commandes.
       </p>
 
       <h2>5. Paiement</h2>
+      <p>Vous pouvez payer par :</p>
+      <ul>
+        {moyensDePaiement.map((moyen) => (
+          <li key={moyen}>{moyen}</li>
+        ))}
+      </ul>
       <p>
-        Le paiement est traité par un prestataire de paiement sécurisé :
-        FACE n’a jamais accès à vos numéros de carte.
+        Les paiements par carte et par Bancontact sont traités par{' '}
+        <strong>Stripe</strong>, un prestataire de paiement sécurisé : vous
+        tapez vos données de paiement dans le formulaire de Stripe, et FACE
+        n’a jamais accès à vos numéros de carte. Le montant payé est toujours
+        celui calculé par notre serveur : articles et frais de livraison.
       </p>
 
       <h2>6. Livraison</h2>
       <p>
         Les livraisons se font en Belgique uniquement, à l’adresse que vous
-        indiquez lors de la commande. Les délais annoncés sont indicatifs.
+        indiquez lors de la commande. Vous choisissez le mode de livraison
+        avant de payer ; ses frais s’ajoutent au prix des articles. Les
+        délais sont indicatifs.
       </p>
+      <div className="tableau-defilant">
+        <table>
+          <caption>Modes de livraison et frais de port</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mode de livraison</th>
+              <th scope="col">Délai</th>
+              <th scope="col">Frais de port</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transporteurs.map((transporteur) => (
+              <tr key={transporteur.nom}>
+                <td>{transporteur.nom}</td>
+                <td>{transporteur.delai}</td>
+                <td>
+                  {transporteur.frais === 0
+                    ? 'Gratuit'
+                    : formaterPrix(transporteur.frais)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h2>7. Droit de rétractation</h2>
       <p>
