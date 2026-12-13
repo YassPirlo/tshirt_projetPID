@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import PolitiqueConfidentialite from './PolitiqueConfidentialite'
+import { problemesAccessibilite } from '../test/accessibilite'
 
 describe('PolitiqueConfidentialite', () => {
   it('liste les données enregistrées à la création d’un compte', () => {
@@ -22,5 +23,41 @@ describe('PolitiqueConfidentialite', () => {
 
     expect(container).toHaveTextContent(/hachage/)
     expect(container).not.toHaveTextContent(/chiffrée/)
+  })
+
+  // US10 : Stripe reçoit les données de paiement, pas FACE
+  it('explique que Stripe reçoit les données de paiement', () => {
+    const { container } = render(
+      <PolitiqueConfidentialite onAccueil={vi.fn()} onCookies={vi.fn()} />,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Le paiement' })).toBeInTheDocument()
+    expect(container).toHaveTextContent(/Stripe reçoit vos données de paiement/)
+    expect(container).toHaveTextContent(/ne passent jamais par le serveur de FACE/)
+    expect(
+      screen.getByRole('link', { name: 'politique de confidentialité' }),
+    ).toHaveAttribute('href', 'https://stripe.com/fr-be/privacy')
+  })
+
+  // US11 : l'adresse de livraison est enregistrée avec la commande
+  it('explique que l’adresse de livraison est gardée avec la commande', () => {
+    const { container } = render(
+      <PolitiqueConfidentialite onAccueil={vi.fn()} onCookies={vi.fn()} />,
+    )
+
+    expect(
+      screen.getByRole('heading', { name: 'Quand vous commandez' }),
+    ).toBeInTheDocument()
+    expect(container).toHaveTextContent(/adresse de livraison est gardée avec la commande/)
+    // L'ancienne section au futur a disparu
+    expect(container).not.toHaveTextContent(/Et quand vous pourrez commander/)
+  })
+
+  it('ne présente aucun problème d’accessibilité', async () => {
+    const { container } = render(
+      <PolitiqueConfidentialite onAccueil={vi.fn()} onCookies={vi.fn()} />,
+    )
+
+    expect(await problemesAccessibilite(container)).toEqual([])
   })
 })

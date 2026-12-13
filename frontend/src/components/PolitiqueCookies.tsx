@@ -66,8 +66,10 @@ function PolitiqueCookies({ consentement, onAccueil, onModifierChoix }: Props) {
                 <code>JSESSIONID</code>
               </td>
               <td>
-                Vous garder connecté pendant votre visite. Il n'est déposé que
-                si vous vous connectez à votre compte.
+                Vous garder connecté et retrouver votre panier pendant votre
+                visite. Il n'est déposé que si vous vous connectez, ou si vous
+                ajoutez un article au panier ou passez une commande sans
+                compte.
               </td>
               <td>
                 Jusqu'à la fermeture du navigateur ; la connexion expire après
@@ -75,12 +77,38 @@ function PolitiqueCookies({ consentement, onAccueil, onModifierChoix }: Props) {
               </td>
               <td>Nécessaire, sans consentement</td>
             </tr>
+            {/* US10 : déposés par Stripe.js, seulement sur la page Paiement
+                (carte et Bancontact). Durées : documentation de Stripe. */}
+            <tr>
+              <td>
+                <code>__stripe_mid</code>
+              </td>
+              <td>
+                Déposé par Stripe sur la page Paiement, pour détecter la fraude
+                (reconnaître un appareil déjà utilisé pour payer)
+              </td>
+              <td>1 an</td>
+              <td>Nécessaire au paiement, sans consentement</td>
+            </tr>
+            <tr>
+              <td>
+                <code>__stripe_sid</code>
+              </td>
+              <td>
+                Déposé par Stripe sur la page Paiement, pour détecter la fraude
+                pendant le paiement
+              </td>
+              <td>30 minutes</td>
+              <td>Nécessaire au paiement, sans consentement</td>
+            </tr>
           </tbody>
         </table>
       </div>
       <p>
-        C'est tout : aucun cookie publicitaire, aucun réseau social, aucun
-        service extérieur. Si un outil de mesure d'audience est ajouté, il
+        C'est tout : aucun cookie publicitaire, aucun réseau social. Le seul
+        service extérieur est Stripe, et ses cookies antifraude ne sont
+        déposés que sur la page Paiement, quand vous payez par carte ou par
+        Bancontact. Si un outil de mesure d'audience est ajouté, il
         apparaîtra dans ce tableau et ne s'activera que si vous l'acceptez.
       </p>
 
