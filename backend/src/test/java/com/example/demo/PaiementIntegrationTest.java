@@ -8,6 +8,7 @@ import com.example.demo.service.EtatPaiement;
 import com.example.demo.service.IntentionPaiement;
 import com.example.demo.service.PaiementIndisponibleException;
 import com.example.demo.service.PasserelleStripe;
+import com.example.demo.session.SessionUtilisateur;
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
@@ -271,6 +273,68 @@ class PaiementIntegrationTest {
         stripeDit("succeeded", 6892);
 
         confirmer(new MockHttpSession(), idCommande).andExpect(status().isNotFound());
+        assertThat(enBase().getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+    }
+
+    // ---- Étape 12 : paiement par un membre connecté ----
+
+    private MockHttpSession sessionMembre(Long id) {
+        MockHttpServletRequest requete = new MockHttpServletRequest();
+        SessionUtilisateur.ouvrir(requete, id);
+        return (MockHttpSession) requete.getSession(false);
+    }
+
+    // Membre 7 : un t-shirt bleu (21,99) + retrait en magasin (0) = 21,99 €
+    private long commandeDuMembre(MockHttpSession membre) throws Exception {
+        mockMvc.perform(post("/api/panier/lignes").session(membre)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"produitId\": 3}"))
+                .andExpect(status().isCreated());
+        String reponse = mockMvc.perform(post("/api/commandes").session(membre)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(COMMANDE.replace("BPOST_DOMICILE", "RETRAIT")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Integer) JsonPath.read(reponse, "$.id")).longValue();
+    }
+
+    @Test
+    void unMembrePaieParCarteEtSonPanierEstVideALaConfirmation() throws Exception {
+        MockHttpSession membre = sessionMembre(7L);
+        long id = commandeDuMembre(membre);
+        when(passerelleStripe.lirePaiement("pi_test_123"))
+                .thenReturn(new EtatPaiement("succeeded", 2199, "eur", String.valueOf(id)));
+
+        payer(membre, id, "{\"moyen\": \"CARTE_CREDIT\"}").andExpect(status().isOk());
+        verify(passerelleStripe).creerPaiement(2199L, MoyenPaiement.CARTE_CREDIT, id);
+        mockMvc.perform(post("/api/commandes/" + id + "/paiement/confirmation").session(membre))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("PAYEE"));
+
+        mockMvc.perform(get("/api/panier").session(membre))
+                .andExpect(jsonPath("$.nombreArticles").value(0));
+        // Le panier du visiteur (une autre session) n'est pas touché
+        mockMvc.perform(get("/api/panier").session(session))
+                .andExpect(jsonPath("$.nombreArticles").value(3));
+    }
+
+    // La commande d'un membre : ni un autre membre, ni un visiteur
+    @Test
+    void laCommandeDUnMembreNePeutEtrePayeeQueParLui() throws Exception {
+        long id = commandeDuMembre(sessionMembre(7L));
+
+        payer(sessionMembre(8L), id, "{\"moyen\": \"PAYPAL\"}").andExpect(status().isNotFound());
+        payer(session, id, "{\"moyen\": \"PAYPAL\"}").andExpect(status().isNotFound());
+        payer(sessionMembre(7L), id, "{\"moyen\": \"PAYPAL\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.commande.statut").value("PAYEE"));
+    }
+
+    // La commande d'un visiteur ne devient pas payable par un membre
+    @Test
+    void unMembreNePeutPasPayerLaCommandeDUnVisiteur() throws Exception {
+        payer(sessionMembre(7L), idCommande, "{\"moyen\": \"PAYPAL\"}")
+                .andExpect(status().isNotFound());
         assertThat(enBase().getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
     }
 }
