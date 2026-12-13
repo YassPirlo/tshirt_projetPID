@@ -1341,3 +1341,57 @@ main {
     transition: none;
   }
 }
+
+/* ---------- Paiement (US10) ----------
+   Les moyens de paiement : un cadre fin (fieldset), chaque moyen sur une
+   ligne, avec sa phrase d'aide en dessous, alignée sur le libellé. */
+
+.paiement-moyens {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--trait);
+}
+
+.paiement-moyens legend {
+  padding-inline: 4px;
+  font-weight: 600;
+}
+
+.paiement-moyen {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: start;
+}
+
+/* .formulaire input donne 48 px de haut aux champs texte : pas aux
+   boutons radio, sinon ils étirent la ligne et décalent l'aide */
+.formulaire .paiement-moyen input {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--encre);
+}
+
+/* Toute la ligne du libellé est cliquable, pas seulement le texte */
+.formulaire .paiement-moyen label {
+  display: block;
+  cursor: pointer;
+}
+
+.paiement-aide {
+  grid-column: 2;
+  font-size: 0.9rem;
+}
+
+.paiement h2 {
+  font-size: 1.25rem;
+}
+
+/* Espace entre le formulaire de Stripe et le bouton « Payer » */
+.paiement form .bouton {
+  margin-top: 8px;
+}
