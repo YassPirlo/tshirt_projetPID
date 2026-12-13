@@ -70,6 +70,32 @@ public class PasserelleStripe {
         }
     }
 
+    // Relit un paiement chez Stripe (étape 11), pour que le serveur vérifie
+    // lui-même qu'il a abouti : on ne croit jamais le navigateur sur parole.
+    //
+    // PaiementIndisponibleException (502) si aucune clé n'est configurée ou
+    // si Stripe ne répond pas.
+    public EtatPaiement lirePaiement(String idPaiement) {
+        if (client == null) {
+            LOG.warn("Paiement impossible : STRIPE_SECRET_KEY n'est pas configurée (voir le README)");
+            throw new PaiementIndisponibleException();
+        }
+        try {
+            PaymentIntent paiement = client.v1().paymentIntents().retrieve(idPaiement);
+            // Montant réellement encaissé : 0 tant que le paiement n'a pas abouti
+            Long recu = paiement.getAmountReceived();
+            return new EtatPaiement(
+                    paiement.getStatus(),
+                    recu == null ? 0 : recu,
+                    paiement.getCurrency(),
+                    paiement.getMetadata() == null ? null : paiement.getMetadata().get("commande_id"));
+        } catch (StripeException exception) {
+            LOG.warn("Impossible de relire le paiement {} chez Stripe : {}",
+                    idPaiement, exception.getMessage());
+            throw new PaiementIndisponibleException();
+        }
+    }
+
     private static AllowedPaymentMethodType typeStripe(MoyenPaiement moyen) {
         return switch (moyen) {
             case CARTE_CREDIT, CARTE_DEBIT -> AllowedPaymentMethodType.CARD;

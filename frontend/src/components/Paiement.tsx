@@ -8,9 +8,13 @@
 //       payée, on ouvre directement la page de confirmation ;
 //     - carte ou Bancontact : on affiche le formulaire de Stripe (Payment
 //       Element). La personne y tape ses données, qui partent directement
-//       chez Stripe : elles ne passent JAMAIS par notre serveur. Stripe
-//       renvoie ensuite vers la page de confirmation, où le serveur vérifie
-//       le paiement chez Stripe avant de marquer la commande payée.
+//       chez Stripe : elles ne passent JAMAIS par notre serveur.
+//  3. Stripe renvoie ensuite la personne ICI, avec ?redirect_status=… dans
+//     l'adresse (étape 11). La page demande au serveur de confirmer :
+//     POST /api/commandes/{id}/paiement/confirmation. Le serveur vérifie
+//     le paiement chez Stripe et, s'il a abouti, marque la commande payée
+//     et vide le panier. La page ouvre alors la confirmation. Sinon, elle
+//     propose de réessayer.
 //
 // Le montant n'est jamais envoyé par cette page : le serveur prend le total
 // de la commande en base.
@@ -18,9 +22,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import type { Appearance, StripePaymentElementOptions } from '@stripe/stripe-js'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { ErreurHttp, formaterPrix } from '../api'
 import {
+  confirmerPaiement,
   moyensPaiement,
   payerCommande,
   type CodeMoyenPaiement,
@@ -32,6 +37,10 @@ import { chargerStripe, stripeConfigure } from '../stripe'
 
 const SERVEUR_INJOIGNABLE =
   'Le paiement n’a pas pu démarrer. Vérifiez votre connexion internet et réessayez.'
+const PAIEMENT_NON_ABOUTI =
+  'Le paiement n’a pas abouti. Vous pouvez réessayer, avec le même moyen de paiement ou un autre.'
+const VERIFICATION_IMPOSSIBLE =
+  'Nous n’avons pas pu vérifier votre paiement. Vérifiez votre connexion internet, puis rechargez la page.'
 const STRIPE_NON_CONFIGURE =
   'Le paiement par carte et Bancontact n’est pas disponible pour le moment. Choisissez un autre moyen de paiement.'
 
@@ -75,6 +84,11 @@ type Props = {
 function Paiement({ commandeId, onAccueil }: Props) {
   const navigate = useNavigate()
   const { rafraichirPanier } = usePanier()
+  // Stripe ajoute redirect_status (et l'identifiant du paiement) à
+  // l'adresse de retour. On ne se sert que de sa PRÉSENCE : le serveur
+  // décide seul si le paiement a abouti.
+  const [parametres] = useSearchParams()
+  const retourDeStripe = parametres.has('redirect_status')
 
   const [moyen, setMoyen] = useState<CodeMoyenPaiement | null>(null)
   const [envoi, setEnvoi] = useState(false)
@@ -84,6 +98,38 @@ function Paiement({ commandeId, onAccueil }: Props) {
   // 409 : la commande est déjà payée (ou expédiée, annulée)
   const [dejaPayee, setDejaPayee] = useState(false)
   const [stripe, setStripe] = useState<PaiementStripe | null>(null)
+  // Retour de Stripe : vérification en cours auprès du serveur
+  const [verification, setVerification] = useState(retourDeStripe)
+
+  // Retour de Stripe : confirmer le paiement auprès du serveur, une seule
+  // fois. La référence évite un second appel quand React relance l'effet
+  // (StrictMode, en développement) ; le serveur l'accepterait de toute
+  // façon : confirmer une commande déjà payée ne fait pas d'erreur.
+  const confirmationLancee = useRef(false)
+  useEffect(() => {
+    if (!retourDeStripe || confirmationLancee.current) return
+    confirmationLancee.current = true
+    const verifier = async () => {
+      try {
+        await confirmerPaiement(commandeId)
+        // Panier vidé par le serveur : on met à jour la pastille.
+        // replace : « Précédent » ne ramène pas sur cette adresse de retour.
+        await rafraichirPanier()
+        navigate(chemins.confirmation(commandeId), { replace: true })
+        return
+      } catch (e) {
+        if (e instanceof ErreurHttp && e.statut === 404) setIntrouvable(true)
+        else if (e instanceof ErreurHttp && e.statut === 409) setDejaPayee(true)
+        else if (e instanceof ErreurHttp && e.statut === 400) setErreur(PAIEMENT_NON_ABOUTI)
+        else setErreur(VERIFICATION_IMPOSSIBLE)
+      }
+      setVerification(false)
+      // On retire les paramètres de Stripe de l'adresse : recharger la page
+      // ne relance pas la vérification, et l'adresse reste propre.
+      navigate(chemins.paiement(commandeId), { replace: true })
+    }
+    void verifier()
+  }, [retourDeStripe, commandeId, navigate, rafraichirPanier])
 
   // Au passage d'une étape à l'autre, le focus va sur le titre de la
   // nouvelle étape : un lecteur d'écran annonce où l'on est.
@@ -160,7 +206,8 @@ function Paiement({ commandeId, onAccueil }: Props) {
       <section className="formulaire" aria-labelledby="titre-paiement">
         <h1 id="titre-paiement">{titre}</h1>
         <p className="message" role="status">
-          Cette commande est déjà payée : il n’y a plus rien à régler.
+          Cette commande n’est plus en attente de paiement (déjà payée,
+          expédiée ou annulée) : il n’y a rien à régler.
         </p>
         <button
           type="button"
@@ -169,6 +216,15 @@ function Paiement({ commandeId, onAccueil }: Props) {
         >
           Voir la confirmation
         </button>
+      </section>
+    )
+  }
+
+  if (verification) {
+    return (
+      <section className="formulaire" aria-labelledby="titre-paiement">
+        <h1 id="titre-paiement">{titre}</h1>
+        <p role="status">Vérification de votre paiement…</p>
       </section>
     )
   }
@@ -269,11 +325,12 @@ function FormulaireStripe({ commandeId, total }: { commandeId: number; total: nu
     setErreur(null)
     // Stripe envoie les données saisies, demande une authentification si
     // la banque l'exige (3D Secure, Bancontact), puis renvoie la personne
-    // vers la page de confirmation. Il ne revient ici qu'en cas d'erreur.
+    // sur CETTE page, qui fait confirmer le paiement par le serveur.
+    // confirmPayment ne rend la main ici qu'en cas d'erreur.
     const { error } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: new URL(chemins.confirmation(commandeId), window.location.origin).href,
+        return_url: new URL(chemins.paiement(commandeId), window.location.origin).href,
       },
     })
     // Carte refusée, champ mal rempli : le message de Stripe est fait pour

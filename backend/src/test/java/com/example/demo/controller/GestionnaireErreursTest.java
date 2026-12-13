@@ -7,6 +7,7 @@ import com.example.demo.service.CommandeNonPayableException;
 import com.example.demo.service.EmailDejaUtiliseException;
 import com.example.demo.service.MoyenPaiementInconnuException;
 import com.example.demo.service.PaiementIndisponibleException;
+import com.example.demo.service.PaiementNonAboutiException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -92,5 +93,7 @@ class GestionnaireErreursTest {
                 .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(gestionnaire.paiementIndisponible(new PaiementIndisponibleException())
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(gestionnaire.paiementNonAbouti(new PaiementNonAboutiException())
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }

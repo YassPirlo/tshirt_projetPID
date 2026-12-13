@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -159,5 +160,88 @@ class PaiementServiceTest {
         assertThat(PaiementService.enCentimes(new BigDecimal("48.93"))).isEqualTo(4893L);
         assertThat(PaiementService.enCentimes(new BigDecimal("20.00"))).isEqualTo(2000L);
         assertThat(PaiementService.enCentimes(new BigDecimal("0.50"))).isEqualTo(50L);
+    }
+
+    // ---- Étape 11 : confirmer un paiement par carte ou Bancontact ----
+
+    private static EtatPaiement etat(String statut, long centimes, String devise, String commande) {
+        return new EtatPaiement(statut, centimes, devise, commande);
+    }
+
+    private Commande confirmer() {
+        return paiementService.confirmer(41L, 7L, Set.of(), null);
+    }
+
+    @Test
+    void unPaiementReussiPasseLaCommandePayeeEtVideLePanier() {
+        commande.setReferencePaiement("pi_123");
+        when(passerelleStripe.lirePaiement("pi_123")).thenReturn(etat("succeeded", 4893, "eur", "41"));
+
+        assertThat(confirmer().getStatut()).isEqualTo(StatutCommande.PAYEE);
+        verify(panierService).vider(7L, null);
+        verify(commandeRepository).save(commande);
+    }
+
+    // Refusé, abandonné, authentification pas finie… : rien ne change
+    @Test
+    void unPaiementNonAboutiNeChangeRien() {
+        commande.setReferencePaiement("pi_123");
+        for (String statut : new String[] {"requires_payment_method", "requires_action", "processing", "canceled"}) {
+            when(passerelleStripe.lirePaiement("pi_123")).thenReturn(etat(statut, 0, "eur", "41"));
+
+            assertThatThrownBy(this::confirmer).isInstanceOf(PaiementNonAboutiException.class);
+        }
+        assertThat(commande.getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+        verify(panierService, never()).vider(any(), any());
+        verify(commandeRepository, never()).save(any());
+    }
+
+    // Le montant encaissé doit être le total de la commande, en euros, et
+    // le paiement doit avoir été créé pour CETTE commande
+    @Test
+    void unPaiementQuiNeCorrespondPasALaCommandeEstRefuse() {
+        commande.setReferencePaiement("pi_123");
+        for (EtatPaiement faux : new EtatPaiement[] {
+                etat("succeeded", 100, "eur", "41"),
+                etat("succeeded", 4893, "usd", "41"),
+                etat("succeeded", 4893, "eur", "42"),
+                etat("succeeded", 4893, "eur", null)}) {
+            when(passerelleStripe.lirePaiement("pi_123")).thenReturn(faux);
+
+            assertThatThrownBy(this::confirmer).isInstanceOf(PaiementNonAboutiException.class);
+        }
+        assertThat(commande.getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+        verify(panierService, never()).vider(any(), any());
+    }
+
+    @Test
+    void sansPaiementDemarreIlNyARienAConfirmer() {
+        assertThatThrownBy(this::confirmer).isInstanceOf(PaiementNonAboutiException.class);
+        verify(passerelleStripe, never()).lirePaiement(anyString());
+    }
+
+    // La page de retour rechargée : pas d'erreur, et Stripe n'est pas relu
+    @Test
+    void uneCommandeDejaPayeeEstRenvoyeeTelleQuelle() {
+        commande.setStatut(StatutCommande.PAYEE);
+
+        assertThat(confirmer()).isSameAs(commande);
+        verifyNoInteractions(passerelleStripe, panierService);
+    }
+
+    @Test
+    void uneCommandeAnnuleeNePeutPasEtreConfirmee() {
+        commande.setStatut(StatutCommande.ANNULEE);
+        commande.setReferencePaiement("pi_123");
+
+        assertThatThrownBy(this::confirmer).isInstanceOf(CommandeNonPayableException.class);
+        verifyNoInteractions(passerelleStripe);
+    }
+
+    @Test
+    void uneCommandeInaccessibleNePeutPasEtreConfirmee() {
+        assertThatThrownBy(() -> paiementService.confirmer(41L, 8L, Set.of(), null))
+                .isInstanceOf(CommandeIntrouvableException.class);
+        verifyNoInteractions(passerelleStripe, panierService);
     }
 }
