@@ -119,7 +119,7 @@ CREATE TABLE ligne_panier (
 -- profil ensuite ne modifie pas une commande deja passee. utilisateur_id
 -- est vide pour un visiteur.
 -- transporteur, statut et moyen_paiement contiennent le nom d'un enum
--- Java (BPOST_DOMICILE, EN_ATTENTE_PAIEMENT, CARTE...).
+-- Java (BPOST_DOMICILE, EN_ATTENTE_PAIEMENT, CARTE_CREDIT...).
 CREATE TABLE commande (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   utilisateur_id BIGINT NULL,
