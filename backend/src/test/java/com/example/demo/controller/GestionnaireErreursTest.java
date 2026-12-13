@@ -2,7 +2,11 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.ErreurReponse;
 import com.example.demo.dto.InscriptionRequete;
+import com.example.demo.service.CommandeIntrouvableException;
+import com.example.demo.service.CommandeNonPayableException;
 import com.example.demo.service.EmailDejaUtiliseException;
+import com.example.demo.service.MoyenPaiementInconnuException;
+import com.example.demo.service.PaiementIndisponibleException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -74,5 +78,19 @@ class GestionnaireErreursTest {
 
         assertThat(reponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(reponse.getBody().message()).isEqualTo("Données invalides");
+    }
+
+    // ---- Sprint 3 : paiement (étape 9) ----
+
+    @Test
+    void traduitLesErreursDuPaiement() {
+        assertThat(gestionnaire.commandeIntrouvable(new CommandeIntrouvableException())
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(gestionnaire.moyenPaiementInconnu(new MoyenPaiementInconnuException())
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(gestionnaire.commandeNonPayable(new CommandeNonPayableException())
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(gestionnaire.paiementIndisponible(new PaiementIndisponibleException())
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 }

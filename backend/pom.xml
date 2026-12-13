@@ -51,6 +51,15 @@
 			<artifactId>spring-security-crypto</artifactId>
 		</dependency>
 
+		<!-- Paiement par carte et Bancontact (US10, sprint 3). Seule
+		     PasserelleStripe s'en sert : les tests la remplacent par un
+		     faux, ils n'appellent jamais Stripe. -->
+		<dependency>
+			<groupId>com.stripe</groupId>
+			<artifactId>stripe-java</artifactId>
+			<version>34.2.0</version>
+		</dependency>
+
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>

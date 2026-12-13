@@ -167,4 +167,15 @@ public class PanierService {
         panierRepository.save(membre);
         panierRepository.delete(visiteur);
     }
+
+    // Vide le panier de la session (toutes ses lignes), une fois la commande
+    // payée (US10). Le panier lui-même est gardé : vide, il est réutilisé au
+    // prochain ajout. Rien à faire si la session n'a pas de panier.
+    @Transactional
+    public void vider(Long idUtilisateur, Long idPanierVisiteur) {
+        trouver(idUtilisateur, idPanierVisiteur).ifPresent(panier -> {
+            panier.getLignes().clear();
+            panierRepository.save(panier);
+        });
+    }
 }

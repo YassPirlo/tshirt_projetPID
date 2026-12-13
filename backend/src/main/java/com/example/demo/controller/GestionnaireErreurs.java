@@ -2,9 +2,13 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.ErreurReponse;
 import com.example.demo.service.AdresseInvalideException;
+import com.example.demo.service.CommandeIntrouvableException;
+import com.example.demo.service.CommandeNonPayableException;
 import com.example.demo.service.EmailDejaUtiliseException;
 import com.example.demo.service.LigneIntrouvableException;
 import com.example.demo.service.MotDePasseIncorrectException;
+import com.example.demo.service.MoyenPaiementInconnuException;
+import com.example.demo.service.PaiementIndisponibleException;
 import com.example.demo.service.PanierVideException;
 import com.example.demo.service.ProduitIntrouvableException;
 import com.example.demo.service.QuantiteInvalideException;
@@ -101,6 +105,42 @@ public class GestionnaireErreurs {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new ErreurReponse("Mode de livraison inconnu"));
+    }
+
+    // Sprint 3 : commande inexistante, ou passée par quelqu'un d'autre.
+    // Même réponse dans les deux cas : on ne révèle pas qu'un numéro existe.
+    @ExceptionHandler(CommandeIntrouvableException.class)
+    public ResponseEntity<ErreurReponse> commandeIntrouvable(CommandeIntrouvableException exception) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(new ErreurReponse("Cette commande n'existe pas"));
+    }
+
+    // Sprint 3 : code de moyen de paiement inconnu. Message fixe.
+    @ExceptionHandler(MoyenPaiementInconnuException.class)
+    public ResponseEntity<ErreurReponse> moyenPaiementInconnu(MoyenPaiementInconnuException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(new ErreurReponse("Moyen de paiement inconnu"));
+    }
+
+    // Sprint 3 : payer une commande déjà payée, expédiée ou annulée.
+    // 409 Conflict : la demande est valide, mais pas dans l'état actuel.
+    @ExceptionHandler(CommandeNonPayableException.class)
+    public ResponseEntity<ErreurReponse> commandeNonPayable(CommandeNonPayableException exception) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(new ErreurReponse("Cette commande n'est plus en attente de paiement"));
+    }
+
+    // Sprint 3 : Stripe injoignable, ou clé absente ou refusée. 502 Bad
+    // Gateway : c'est le service extérieur qui fait défaut, pas la demande.
+    // Le détail est dans les logs du back (PasserelleStripe), pas ici.
+    @ExceptionHandler(PaiementIndisponibleException.class)
+    public ResponseEntity<ErreurReponse> paiementIndisponible(PaiementIndisponibleException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(new ErreurReponse("Le paiement est momentanément indisponible, réessayez plus tard"));
     }
 
     // Déclenché quand un @Valid échoue : champ vide, email mal formé, mot de
