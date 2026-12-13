@@ -111,7 +111,7 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
         passent jamais par le serveur de FACE, qui ne reçoit que la référence
         du paiement et sa confirmation. Stripe est responsable des données
         qu'il reçoit, selon sa propre{' '}
-        <a href="https://stripe.com/fr-be/privacy" target="_blank" rel="noreferrer">
+        <a href="https://stripe.com/fr-be/privacy" rel="noopener noreferrer">
           politique de confidentialité
         </a>
         . Pour détecter la fraude, Stripe dépose aussi des cookies sur la page

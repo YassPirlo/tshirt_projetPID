@@ -32,6 +32,7 @@ const moyensDePaiement = [
   'Virement bancaire',
   'Paysafecard',
 ]
+
 function ConditionsGenerales({ onAccueil, onConfidentialite }: Props) {
   const { responsable, emailContact, miseAJour } = infosLegales
 
