@@ -9,6 +9,7 @@ import com.example.demo.service.LigneIntrouvableException;
 import com.example.demo.service.MotDePasseIncorrectException;
 import com.example.demo.service.MoyenPaiementInconnuException;
 import com.example.demo.service.PaiementIndisponibleException;
+import com.example.demo.service.PaiementNonAboutiException;
 import com.example.demo.service.PanierVideException;
 import com.example.demo.service.ProduitIntrouvableException;
 import com.example.demo.service.QuantiteInvalideException;
@@ -141,6 +142,15 @@ public class GestionnaireErreurs {
         return ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
                 .body(new ErreurReponse("Le paiement est momentanément indisponible, réessayez plus tard"));
+    }
+
+    // Sprint 3 : confirmation d'un paiement qui n'a pas abouti chez Stripe
+    // (refusé, abandonné, montant différent). La personne peut réessayer.
+    @ExceptionHandler(PaiementNonAboutiException.class)
+    public ResponseEntity<ErreurReponse> paiementNonAbouti(PaiementNonAboutiException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(new ErreurReponse("Le paiement n'a pas abouti"));
     }
 
     // Déclenché quand un @Valid échoue : champ vide, email mal formé, mot de

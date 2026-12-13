@@ -38,12 +38,18 @@ vi.mock('../stripe', () => ({
 const COMMANDE = { id: 41, statut: 'EN_ATTENTE_PAIEMENT', total: 68.92, moyenPaiement: null }
 const PANIER_VIDE = { lignes: [], nombreArticles: 0, total: 0 }
 
-// Faux back : GET /api/panier répond un panier vide, POST .../paiement
-// répond ce que le test a prévu (statut + corps).
-function simulerBack(paiement: { statut: number; corps: unknown }) {
+type ReponseSimulee = { statut: number; corps: unknown }
+
+// Faux back : GET /api/panier répond un panier vide ; POST .../paiement et
+// POST .../paiement/confirmation répondent ce que le test a prévu.
+function simulerBack(paiement: ReponseSimulee, confirmation?: ReponseSimulee) {
   const faux = vi.fn(async (url: string, options?: RequestInit) => {
     if (options?.method === 'POST' && url.endsWith('/api/commandes/41/paiement')) {
       return new Response(JSON.stringify(paiement.corps), { status: paiement.statut })
+    }
+    if (options?.method === 'POST' && url.endsWith('/api/commandes/41/paiement/confirmation')) {
+      const r = confirmation ?? { statut: 500, corps: {} }
+      return new Response(JSON.stringify(r.corps), { status: r.statut })
     }
     return new Response(JSON.stringify(PANIER_VIDE), { status: 200 })
   })
@@ -53,10 +59,11 @@ function simulerBack(paiement: { statut: number; corps: unknown }) {
 
 // La page dans un routeur : la confirmation est une vraie route, pour
 // vérifier qu'on y arrive
-function rendrePaiement() {
+// adresse : avec « ?redirect_status=… » pour simuler le retour de Stripe
+function rendrePaiement(adresse = chemins.paiement(41)) {
   return render(
     <FournisseurPanier>
-      <MemoryRouter initialEntries={[chemins.paiement(41)]}>
+      <MemoryRouter initialEntries={[adresse]}>
         <Routes>
           <Route path={modeles.paiement} element={<Paiement commandeId={41} onAccueil={vi.fn()} />} />
           <Route path={modeles.confirmation} element={<h1>Page de confirmation</h1>} />
@@ -152,7 +159,7 @@ describe('Paiement', () => {
     expect(screen.getByRole('button', { name: /Payer 68,92/ })).toBeEnabled()
   })
 
-  it('paie chez Stripe avec un retour vers la page de confirmation', async () => {
+  it('paie chez Stripe avec un retour vers la page Paiement', async () => {
     simulerBack({ statut: 200, corps: { clientSecret: 'pi_1_secret_2', commande: COMMANDE } })
     confirmPayment.mockResolvedValue({ error: { type: 'card_error', message: 'Votre carte a été refusée.' } })
     rendrePaiement()
@@ -162,7 +169,8 @@ describe('Paiement', () => {
 
     expect(confirmPayment).toHaveBeenCalledWith({
       elements: {},
-      confirmParams: { return_url: `${window.location.origin}/commandes/41/confirmation` },
+      // Stripe revient sur la page Paiement, qui fait confirmer par le serveur
+      confirmParams: { return_url: `${window.location.origin}/commandes/41/paiement` },
     })
     // Carte refusée : le message de Stripe est affiché, on peut réessayer
     expect(await screen.findByRole('alert')).toHaveTextContent('Votre carte a été refusée.')
@@ -222,7 +230,7 @@ describe('Paiement', () => {
     rendrePaiement()
 
     const utilisateur = await choisirEtContinuer('Virement bancaire')
-    expect(await screen.findByRole('status')).toHaveTextContent(/déjà payée/)
+    expect(await screen.findByRole('status')).toHaveTextContent(/n’est plus en attente/)
     await utilisateur.click(screen.getByRole('button', { name: 'Voir la confirmation' }))
 
     expect(
@@ -253,5 +261,63 @@ describe('Paiement', () => {
     await choisirEtContinuer('Carte de crédit')
     await screen.findByTestId('formulaire-stripe')
     await waitFor(async () => expect(await problemesAccessibilite(container)).toEqual([]))
+  })
+
+  // ---- Étape 11 : retour de Stripe ----
+
+  const RETOUR = `${chemins.paiement(41)}?payment_intent=pi_1&payment_intent_client_secret=pi_1_secret_2&redirect_status=succeeded`
+
+  it('au retour de Stripe, fait confirmer par le serveur puis ouvre la confirmation', async () => {
+    const faux = simulerBack(
+      { statut: 200, corps: {} },
+      { statut: 200, corps: { ...COMMANDE, statut: 'PAYEE' } },
+    )
+    rendrePaiement(RETOUR)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Vérification de votre paiement…')
+    expect(
+      await screen.findByRole('heading', { name: 'Page de confirmation' }),
+    ).toBeInTheDocument()
+    const confirmations = faux.mock.calls.filter(([url]) => url.endsWith('/paiement/confirmation'))
+    expect(confirmations).toHaveLength(1)
+    // Rien n'est envoyé : le serveur relit lui-même le paiement chez Stripe
+    expect(confirmations[0][1]?.body).toBeUndefined()
+    // Panier vidé par le serveur : relu pour la pastille
+    expect(faux.mock.calls.filter(([url]) => url.endsWith('/api/panier')).length).toBeGreaterThan(1)
+  })
+
+  // Même avec redirect_status=succeeded, c'est le serveur qui décide
+  it('propose de réessayer quand le serveur dit que le paiement n’a pas abouti', async () => {
+    simulerBack(
+      { statut: 200, corps: {} },
+      { statut: 400, corps: { message: 'Le paiement n’a pas abouti' } },
+    )
+    rendrePaiement(RETOUR)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/n’a pas abouti. Vous pouvez réessayer/)
+    expect(screen.getByRole('group', { name: 'Moyen de paiement' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Page de confirmation' })).not.toBeInTheDocument()
+  })
+
+  it('au retour de Stripe, signale une commande qui n’est plus à payer (409)', async () => {
+    simulerBack({ statut: 200, corps: {} }, { statut: 409, corps: {} })
+    rendrePaiement(RETOUR)
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/n’est plus en attente/)
+  })
+
+  it('au retour de Stripe, signale une vérification impossible', async () => {
+    simulerBack({ statut: 200, corps: {} }, { statut: 502, corps: {} })
+    rendrePaiement(RETOUR)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/pas pu vérifier votre paiement/)
+  })
+
+  it('sans retour de Stripe, ne demande aucune confirmation', async () => {
+    const faux = simulerBack({ statut: 200, corps: {} })
+    rendrePaiement()
+
+    await screen.findByRole('group', { name: 'Moyen de paiement' })
+    expect(faux.mock.calls.some(([url]) => url.endsWith('/confirmation'))).toBe(false)
   })
 })

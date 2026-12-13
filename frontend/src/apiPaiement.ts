@@ -97,3 +97,20 @@ export const payerCommande = async (
   if (!reponse) throw new ErreurHttp(500)
   return reponse
 }
+
+// Étape 11 : POST /api/commandes/{id}/paiement/confirmation, sans corps.
+// Appelé quand Stripe renvoie la personne sur la page Paiement. Le serveur
+// relit le paiement chez Stripe ; s'il a abouti, la commande passe PAYEE et
+// le panier est vidé. Renvoie la commande.
+// ErreurHttp : 400 paiement non abouti, 404 commande introuvable (ou d'un
+// autre), 409 commande expédiée ou annulée, 502 Stripe indisponible.
+export const confirmerPaiement = async (commandeId: number, signal?: AbortSignal) => {
+  const commande = await envoyer<CommandeAPayer>(
+    'POST',
+    `/api/commandes/${commandeId}/paiement/confirmation`,
+    undefined,
+    signal,
+  )
+  if (!commande) throw new ErreurHttp(500)
+  return commande
+}

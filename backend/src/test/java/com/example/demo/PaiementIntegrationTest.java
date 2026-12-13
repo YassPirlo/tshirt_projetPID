@@ -4,6 +4,7 @@ import com.example.demo.model.Commande;
 import com.example.demo.model.MoyenPaiement;
 import com.example.demo.model.StatutCommande;
 import com.example.demo.repository.CommandeRepository;
+import com.example.demo.service.EtatPaiement;
 import com.example.demo.service.IntentionPaiement;
 import com.example.demo.service.PaiementIndisponibleException;
 import com.example.demo.service.PasserelleStripe;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -189,6 +191,86 @@ class PaiementIntegrationTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.message")
                         .value("Le paiement est momentanément indisponible, réessayez plus tard"));
+        assertThat(enBase().getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+    }
+
+    // ---- Étape 11 : POST /api/commandes/{id}/paiement/confirmation ----
+
+    private ResultActions confirmer(MockHttpSession avec, long id) throws Exception {
+        return mockMvc.perform(post("/api/commandes/" + id + "/paiement/confirmation").session(avec));
+    }
+
+    // Stripe dira que le paiement pi_test_123 a ce statut et ce montant
+    private void stripeDit(String statut, long centimes) {
+        when(passerelleStripe.lirePaiement("pi_test_123"))
+                .thenReturn(new EtatPaiement(statut, centimes, "eur", String.valueOf(idCommande)));
+    }
+
+    @Test
+    void confirmeUnPaiementParCarteReussi() throws Exception {
+        payer("CARTE_CREDIT").andExpect(status().isOk());
+        stripeDit("succeeded", 6892);
+
+        confirmer(session, idCommande)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(idCommande))
+                .andExpect(jsonPath("$.statut").value("PAYEE"))
+                .andExpect(jsonPath("$.moyenPaiement").value("CARTE_CREDIT"));
+
+        assertThat(enBase().getStatut()).isEqualTo(StatutCommande.PAYEE);
+        mockMvc.perform(get("/api/panier").session(session))
+                .andExpect(jsonPath("$.nombreArticles").value(0));
+    }
+
+    // Page de retour rechargée : toujours 200, Stripe n'est relu qu'une fois
+    @Test
+    void confirmerDeuxFoisNeFaitPasDErreur() throws Exception {
+        payer("BANCONTACT").andExpect(status().isOk());
+        stripeDit("succeeded", 6892);
+
+        confirmer(session, idCommande).andExpect(status().isOk());
+        confirmer(session, idCommande)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("PAYEE"));
+        verify(passerelleStripe, times(1)).lirePaiement("pi_test_123");
+    }
+
+    @Test
+    void unPaiementRefuseRepond400EtGardeLePanier() throws Exception {
+        payer("CARTE_DEBIT").andExpect(status().isOk());
+        stripeDit("requires_payment_method", 0);
+
+        confirmer(session, idCommande)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Le paiement n'a pas abouti"));
+
+        assertThat(enBase().getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+        mockMvc.perform(get("/api/panier").session(session))
+                .andExpect(jsonPath("$.nombreArticles").value(3));
+    }
+
+    @Test
+    void unMontantDifferentDuTotalRepond400() throws Exception {
+        payer("CARTE_CREDIT").andExpect(status().isOk());
+        stripeDit("succeeded", 100);
+
+        confirmer(session, idCommande).andExpect(status().isBadRequest());
+        assertThat(enBase().getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
+    }
+
+    @Test
+    void sansPaiementDemarreRepond400() throws Exception {
+        confirmer(session, idCommande)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Le paiement n'a pas abouti"));
+    }
+
+    @Test
+    void uneAutreSessionNePeutPasConfirmer() throws Exception {
+        payer("CARTE_CREDIT").andExpect(status().isOk());
+        stripeDit("succeeded", 6892);
+
+        confirmer(new MockHttpSession(), idCommande).andExpect(status().isNotFound());
         assertThat(enBase().getStatut()).isEqualTo(StatutCommande.EN_ATTENTE_PAIEMENT);
     }
 }
