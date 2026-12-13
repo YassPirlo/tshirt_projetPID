@@ -27,6 +27,32 @@ npm run dev
 Sous Windows : `npm run dev:windows`. Le site s'ouvre sur http://localhost:5173.
 Avec le port MySQL par défaut de MAMP (8889) : `DB_PORT=8889 npm run dev`.
 
+## Paiement Stripe (mode test)
+
+Le paiement passe par Stripe en **mode test** (sandbox) : aucun argent réel.
+Chaque membre de l'équipe utilise ses propres clés de test.
+
+1. Créer un compte sur stripe.com et rester dans la sandbox (bandeau « Sandbox » en haut).
+2. Dans Developers > API keys, copier la clé publique `pk_test_…` et la clé secrète `sk_test_…`.
+3. Copier les modèles et y coller ses clés :
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+```bash
+cp frontend/.env.example frontend/.env.local
+```
+
+   - `backend/.env` : `STRIPE_SECRET_KEY=sk_test_…`
+   - `frontend/.env.local` : `VITE_STRIPE_PUBLISHABLE_KEY=pk_test_…`
+4. Relancer `npm run dev`.
+
+Ces deux fichiers sont ignorés par git. Ne jamais committer, ni envoyer par
+message, la clé secrète. Une variable d'environnement `STRIPE_SECRET_KEY`
+(par exemple dans la configuration d'exécution d'IntelliJ) a priorité sur
+`backend/.env`.
+
 ## Tests
 
 ```bash
