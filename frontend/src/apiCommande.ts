@@ -104,3 +104,12 @@ export const getCommande = (id: number, signal?: AbortSignal) =>
 // d'abord. Lève une ErreurHttp 401 pour un visiteur.
 export const getMesCommandes = (signal?: AbortSignal) =>
   lireJson<Commande[]>('/api/commandes', signal)
+
+// « 8 décembre 2026 à 14:32 ». La date du back n'a pas de fuseau : elle
+// est lue telle quelle, comme l'heure du serveur.
+const formatDate = new Intl.DateTimeFormat('fr-BE', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+})
+
+export const formaterDate = (iso: string) => formatDate.format(new Date(iso))
