@@ -123,7 +123,7 @@ describe('Le panier suit la connexion et la déconnexion (US8)', () => {
     rendreApp(chemins.panier)
     const utilisateur = userEvent.setup()
 
-    await utilisateur.click(await screen.findByRole('link', { name: 'Passer la commande' }))
+    await utilisateur.click((await screen.findAllByRole('link', { name: 'Passer la commande' }))[0])
     expect(await screen.findByText(/connectez-vous ou créez un compte/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Prénom')).not.toBeInTheDocument()
 

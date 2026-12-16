@@ -16,6 +16,12 @@
 //   changement et le nouveau total, et non tout le tableau.
 // - Quand une ligne disparaît, le focus va sur la ligne suivante (ou sur
 //   « Continuer mes achats » si le panier est vide), au lieu de se perdre.
+//
+// Mise en page : le total et « Passer la commande » en haut, une ligne
+// pleine largeur par article, puis le détail du total et de nouveau
+// « Passer la commande » en bas, pour ne pas avoir à remonter. Les
+// en-têtes et le total du tableau sont cachés à l'écran mais lus par les
+// lecteurs d'écran.
 
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -111,7 +117,7 @@ function Panier({ onAccueil }: Props) {
   }
 
   return (
-    <section className="page-texte" aria-labelledby="titre-panier">
+    <section className="page-texte page-panier" aria-labelledby="titre-panier">
       <h1 id="titre-panier">Mon panier</h1>
 
       {/* Toujours présente, même vide : un lecteur d'écran ne lit une zone
@@ -158,42 +164,70 @@ function Panier({ onAccueil }: Props) {
               </p>
             )}
 
-            <div className="tableau-defilant">
+            {/* En haut : le total et l'action, sans avoir à descendre */}
+            <div className="panier-entete">
+              <p className="panier-entete-total">
+                Total de votre panier :{' '}
+                <span className="panier-montant">
+                  {formaterPrix(panier.total)}
+                </span>
+              </p>
+              <p className="panier-entete-note">
+                Livraison calculée à l’étape suivante
+              </p>
+              <Link className="bouton" to={chemins.livraison}>
+                Passer la commande
+              </Link>
+            </div>
+
+            <div className="tableau-defilant panier-articles">
               <table>
-                <caption>
+                <caption className="visuellement-cache">
                   Contenu du panier : {panier.nombreArticles}{' '}
                   {panier.nombreArticles > 1 ? 'articles' : 'article'}
                 </caption>
-                <thead>
+                {/* En-têtes cachés à l'écran (chaque ligne se comprend
+                    seule), mais lus par les lecteurs d'écran */}
+                <thead className="visuellement-cache">
                   <tr>
                     <th scope="col">Produit</th>
                     <th scope="col">Quantité</th>
-                    <th scope="col">Prix unitaire</th>
                     <th scope="col">Total</th>
-                    <th scope="col">
-                      <span className="visuellement-cache">Actions</span>
-                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {panier.lignes.map((ligne, position) => (
                     <tr key={ligne.id}>
-                      <td>
-                        {/* alt vide : le nom du produit est juste à côté,
-                            le lecteur d'écran ne le lirait pas deux fois */}
-                        <img
-                          src={ligne.imageUrl}
-                          alt=""
-                          width={64}
-                          height={64}
-                        />{' '}
-                        <Link
-                          to={chemins.produit(ligne.categorieId, ligne.produitId)}
-                        >
-                          {ligne.nom}
-                        </Link>
+                      <td className="panier-cellule-produit">
+                        <div className="panier-produit">
+                          {/* alt vide : le nom du produit est juste à côté,
+                              le lecteur d'écran ne le lirait pas deux fois */}
+                          <img
+                            className="panier-produit-image"
+                            src={ligne.imageUrl}
+                            alt=""
+                            width={160}
+                            height={160}
+                          />
+                          <div className="panier-produit-infos">
+                            <Link
+                              className="panier-produit-nom"
+                              to={chemins.produit(
+                                ligne.categorieId,
+                                ligne.produitId,
+                              )}
+                            >
+                              {ligne.nom}
+                            </Link>
+                            <p className="panier-produit-prix">
+                              {formaterPrix(ligne.prixUnitaire)} l’unité
+                            </p>
+                          </div>
+                        </div>
                       </td>
-                      <td>
+                      <td className="panier-cellule-quantite">
+                        {/* Un seul bloc « − 2 + » : on voit que les trois
+                            vont ensemble */}
                         <div className="panier-quantite">
                           <button
                             type="button"
@@ -226,9 +260,10 @@ function Panier({ onAccueil }: Props) {
                           </button>
                         </div>
                       </td>
-                      <td>{formaterPrix(ligne.prixUnitaire)}</td>
-                      <td>{formaterPrix(ligne.total)}</td>
-                      <td>
+                      <td className="panier-cellule-total">
+                        <p className="panier-ligne-total">
+                          {formaterPrix(ligne.total)}
+                        </p>
                         <button
                           type="button"
                           className="panier-retirer"
@@ -247,21 +282,53 @@ function Panier({ onAccueil }: Props) {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
+                {/* Le total reste dans le tableau pour les lecteurs
+                    d'écran ; à l'écran, il est dans le récapitulatif */}
+                <tfoot className="visuellement-cache">
                   <tr>
-                    <th scope="row" colSpan={3}>
+                    <th scope="row" colSpan={2}>
                       Total du panier
                     </th>
                     <td>{formaterPrix(panier.total)}</td>
-                    <td />
                   </tr>
                 </tfoot>
               </table>
             </div>
 
-            <Link className="bouton" to={chemins.livraison}>
-              Passer la commande
-            </Link>
+            {/* En bas : le détail du total, puis la même action */}
+            <section className="panier-resume" aria-labelledby="titre-resume">
+              <h2 id="titre-resume" className="visuellement-cache">
+                Récapitulatif
+              </h2>
+              <dl className="panier-resume-lignes">
+                <div>
+                  <dt>Articles ({panier.nombreArticles})</dt>
+                  <dd>{formaterPrix(panier.total)}</dd>
+                </div>
+                <div>
+                  <dt>Livraison</dt>
+                  <dd>Calculée à l’étape suivante</dd>
+                </div>
+                <div>
+                  <dt>TVA</dt>
+                  <dd>Comprise dans les prix</dd>
+                </div>
+              </dl>
+              <p className="panier-resume-total">
+                <span>Total</span>
+                <span className="panier-montant">
+                  {formaterPrix(panier.total)}
+                </span>
+              </p>
+              <div className="panier-resume-actions">
+                <button type="button" className="lien" onClick={onAccueil}>
+                  Continuer mes achats
+                </button>
+                <Link className="bouton" to={chemins.livraison}>
+                  Passer la commande
+                </Link>
+              </div>
+            </section>
           </>
         )}
       </div>
