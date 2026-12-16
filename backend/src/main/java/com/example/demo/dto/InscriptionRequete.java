@@ -19,6 +19,8 @@ public record InscriptionRequete(
         // Le controller les déclenchera avec @Valid (étape 3).
         @NotBlank(message = "L'email est obligatoire")
         @Email(message = "Format d'email invalide")
+        // Colonne VARCHAR(255) : au-delà, 400 avec un message plutôt qu'une erreur 500
+        @Size(max = 255, message = "L'email ne peut pas dépasser 255 caractères")
         String email,
 
         // 8 caractères minimum. Le maximum compte aussi : BCrypt ignore

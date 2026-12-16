@@ -20,6 +20,8 @@ public class UtilisateurService {
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdresseService adresseService;
+    // Voir verifier() : sert à faire travailler BCrypt quand l'email est inconnu
+    private final String hachageFactice;
 
     // Injection par constructeur, comme CategorieService et ProduitService.
     // Spring fournit le PasswordEncoder déclaré dans SecuriteConfig.
@@ -29,6 +31,7 @@ public class UtilisateurService {
         this.utilisateurRepository = utilisateurRepository;
         this.passwordEncoder = passwordEncoder;
         this.adresseService = adresseService;
+        this.hachageFactice = passwordEncoder.encode("aucun-compte-ne-porte-ce-mot-de-passe");
     }
 
     // US5 : créer un compte.
@@ -78,10 +81,19 @@ public class UtilisateurService {
     // matches() et jamais encode() + equals() : BCrypt tire un sel aléatoire
     // à chaque encodage, deux encodages du même mot de passe diffèrent.
     // matches() relit le sel inscrit dans le hachage stocké.
+    //
+    // Email inconnu : on vérifie quand même le mot de passe contre un
+    // hachage factice. BCrypt est volontairement lent (environ 100 ms) : sans
+    // ça, un email inconnu répondrait bien plus vite qu'un email existant,
+    // et le temps de réponse révélerait quels emails ont un compte.
     public Optional<Utilisateur> verifier(ConnexionRequete requete) {
-        return trouverParEmail(requete.email())
-                .filter(utilisateur -> passwordEncoder.matches(
-                        requete.motDePasse(), utilisateur.getMotDePasse()));
+        Optional<Utilisateur> compte = trouverParEmail(requete.email());
+        if (compte.isEmpty()) {
+            passwordEncoder.matches(requete.motDePasse(), hachageFactice);
+            return Optional.empty();
+        }
+        return compte.filter(utilisateur -> passwordEncoder.matches(
+                requete.motDePasse(), utilisateur.getMotDePasse()));
     }
 
     // US6 : retrouver le compte dont l'id est en session.

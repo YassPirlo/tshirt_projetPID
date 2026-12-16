@@ -16,7 +16,9 @@ import com.example.demo.service.ProduitIntrouvableException;
 import com.example.demo.service.QuantiteInvalideException;
 import com.example.demo.service.RechercheRueIndisponibleException;
 import com.example.demo.service.TransporteurInconnuException;
+import com.example.demo.service.TropDEssaisException;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -153,6 +155,16 @@ public class GestionnaireErreurs {
         return ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
                 .body(new ErreurReponse("Le paiement est momentanément indisponible, réessayez plus tard"));
+    }
+
+    // Trop d'essais (connexion, suggestions de rues) : 429 Too Many
+    // Requests. Retry-After dit au client combien de secondes attendre.
+    @ExceptionHandler(TropDEssaisException.class)
+    public ResponseEntity<ErreurReponse> tropDEssais(TropDEssaisException exception) {
+        return ResponseEntity
+                .status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.attente().toSeconds()))
+                .body(new ErreurReponse(exception.getMessage()));
     }
 
     // Suggestions de rues : Photon injoignable ou trop lent. 502 comme

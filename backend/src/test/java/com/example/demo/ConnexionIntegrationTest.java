@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +67,33 @@ class ConnexionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("yassine@mail.be"))
                 .andExpect(jsonPath("$.motDePasse").doesNotExist());
+    }
+
+    // Force brute : après 5 échecs, même le bon mot de passe est refusé
+    // (sinon l'attaquant saurait quand il l'a trouvé). Compte et adresse IP
+    // propres à ce test : le compteur dure le temps du contexte Spring.
+    @Test
+    void bloqueApres5EchecsMemeAvecLeBonMotDePasse() throws Exception {
+        utilisateurService.inscrire(new InscriptionRequete(
+                "force.brute@mail.be", "motdepasse123", "Test", "Brute",
+                "12 rue des Tests", "1000", "Bruxelles", "BE", true));
+        String ip = "203.0.113.9";
+
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/connexion")
+                            .with(requete -> { requete.setRemoteAddr(ip); return requete; })
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"force.brute@mail.be\",\"motDePasse\":\"faux" + i + "xxxxx\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mockMvc.perform(post("/api/connexion")
+                        .with(requete -> { requete.setRemoteAddr(ip); return requete; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"Force.Brute@mail.be\",\"motDePasse\":\"motdepasse123\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "900"))
+                .andExpect(jsonPath("$.message").value("Trop d'essais de connexion. Réessayez dans 15 minutes."));
     }
 
     // POINT NOTÉ — énumération de comptes : email inconnu et mot de passe

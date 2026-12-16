@@ -134,6 +134,24 @@ describe('Connexion (US4)', () => {
     )
   })
 
+  // Force brute : après trop d'échecs, le back bloque et dit combien attendre
+  it('affiche le message du back après trop d’essais (429)', async () => {
+    simulerBack(() =>
+      json({ message: 'Trop d’essais de connexion. Réessayez dans 15 minutes.' }, 429),
+    )
+    afficher()
+
+    const utilisateur = userEvent.setup()
+    await utilisateur.type(screen.getByLabelText('Email'), 'yassine@mail.be')
+    await utilisateur.type(screen.getByLabelText('Mot de passe'), 'MotDePasse1')
+    await utilisateur.click(screen.getByRole('button', { name: 'Se connecter' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Trop d’essais de connexion. Réessayez dans 15 minutes.',
+    )
+    expect(screen.getByLabelText('Mot de passe')).toHaveValue('')
+  })
+
   it('prévient l’utilisateur si le serveur est injoignable', async () => {
     simulerBack(() => Promise.reject(new TypeError('Failed to fetch')))
     afficher()

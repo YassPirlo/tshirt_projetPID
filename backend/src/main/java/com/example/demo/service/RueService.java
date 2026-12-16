@@ -35,6 +35,8 @@ public class RueService {
     static final int RESULTATS_DEMANDES = 20;
     // En dessous, trop de rues correspondent : on n'appelle pas Photon
     static final int LETTRES_MIN = 3;
+    // Au-delà, ce n'est plus un nom de rue : on n'appelle pas Photon
+    static final int LONGUEUR_MAX = 100;
 
     private final RestClient client;
 
@@ -56,7 +58,7 @@ public class RueService {
     // par Photon.
     public List<Rue> suggestions(String saisie, String codePostal) {
         String debut = nettoyer(saisie);
-        if (debut.length() < LETTRES_MIN) {
+        if (debut.length() < LETTRES_MIN || debut.length() > LONGUEUR_MAX) {
             return List.of();
         }
         String code = codePostal == null ? "" : codePostal.trim();

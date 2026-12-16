@@ -3,6 +3,8 @@ package com.example.demo.controller;
 import com.example.demo.dto.ConnexionRequete;
 import com.example.demo.model.Utilisateur;
 import com.example.demo.service.PanierService;
+import com.example.demo.service.ProtectionConnexion;
+import com.example.demo.service.TropDEssaisException;
 import com.example.demo.service.UtilisateurService;
 import com.example.demo.session.SessionUtilisateur;
 
@@ -16,14 +18,19 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,6 +48,11 @@ class ConnexionControllerTest {
     // US8 : le panier du visiteur est rattaché au compte qui se connecte
     @MockitoBean
     private PanierService panierService;
+
+    // Simulée ici : le vrai blocage est testé dans ProtectionConnexionTest
+    // et ConnexionIntegrationTest
+    @MockitoBean
+    private ProtectionConnexion protection;
 
     private static final String CORPS_VALIDE =
             "{\"email\":\"yassine@mail.be\",\"motDePasse\":\"motdepasse123\"}";
@@ -98,6 +110,39 @@ class ConnexionControllerTest {
                 .andReturn();
 
         assertThat(resultat.getRequest().getSession(false)).isNull();
+    }
+
+    // Bloqué : 429 avec Retry-After, sans même vérifier le mot de passe
+    @Test
+    void repond429SansVerifierLeMotDePasseQuandLaConnexionEstBloquee() throws Exception {
+        doThrow(new TropDEssaisException("Trop d'essais de connexion. Réessayez dans 15 minutes.",
+                Duration.ofMinutes(15)))
+                .when(protection).verifierAutorise(eq("yassine@mail.be"), anyString());
+
+        mockMvc.perform(post("/api/connexion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CORPS_VALIDE))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "900"))
+                .andExpect(jsonPath("$.message").value("Trop d'essais de connexion. Réessayez dans 15 minutes."));
+
+        verify(utilisateurService, never()).verifier(any());
+    }
+
+    // Les échecs et les réussites sont signalés à la protection
+    @Test
+    void signaleLEchecEtLaReussiteALaProtection() throws Exception {
+        when(utilisateurService.verifier(any(ConnexionRequete.class)))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(compteEnregistre()));
+
+        mockMvc.perform(post("/api/connexion")
+                .contentType(MediaType.APPLICATION_JSON).content(CORPS_VALIDE));
+        verify(protection).echec(eq("yassine@mail.be"), anyString());
+
+        mockMvc.perform(post("/api/connexion")
+                .contentType(MediaType.APPLICATION_JSON).content(CORPS_VALIDE));
+        verify(protection).reussite("yassine@mail.be");
     }
 
     // Fixation de session : la session d'avant la connexion doit être jetée.

@@ -16,6 +16,8 @@ public record ModificationProfilRequete(
 
         @NotBlank(message = "L'email est obligatoire")
         @Email(message = "Format d'email invalide")
+        // Colonne VARCHAR(255) : au-delà, 400 avec un message plutôt qu'une erreur 500
+        @Size(max = 255, message = "L'email ne peut pas dépasser 255 caractères")
         String email,
 
         @NotBlank(message = "Le nom est obligatoire")

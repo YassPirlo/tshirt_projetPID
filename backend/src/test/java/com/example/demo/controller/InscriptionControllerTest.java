@@ -176,6 +176,19 @@ class InscriptionControllerTest {
                         .value("Le mot de passe ne peut pas dépasser 72 caractères"));
     }
 
+    // Email plus long que la colonne (255) : 400 avec un message, pas 500.
+    // Le domaine est fait de parties courtes pour rester un email valide.
+    @Test
+    void repond400SiLEmailDepasse255Caracteres() throws Exception {
+        String emailTropLong = "loic@" + "abcdefghi.".repeat(25) + "be";
+        mockMvc.perform(post("/api/inscription")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CORPS_VALIDE.replace("loic@mail.be", emailTropLong)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("L'email ne peut pas dépasser 255 caractères"));
+    }
+
     // Mot de passe trop court : preuve que @Valid est bien présent.
     @Test
     void repond400SiLeMotDePasseEstTropCourt() throws Exception {
