@@ -102,6 +102,19 @@ export const getCommande = (id: number, signal?: AbortSignal) =>
 
 // GET /api/commandes : les commandes du membre connecté, les plus récentes
 // d'abord. Lève une ErreurHttp 401 pour un visiteur.
+// Pourquoi une commande n'a pas pu être lue, pour choisir le message :
+//  - 404 : inexistante, ou celle d'un autre compte (le back ne distingue
+//    pas les deux cas, les pages non plus) ;
+//  - 401 : personne n'est connecté (session expirée, déconnexion) ;
+//  - autre : réseau ou serveur.
+export type ErreurLecture = 'introuvable' | 'connexion' | 'reseau'
+
+export const erreurLecture = (e: unknown): ErreurLecture => {
+  if (e instanceof ErreurHttp && e.statut === 404) return 'introuvable'
+  if (e instanceof ErreurHttp && e.statut === 401) return 'connexion'
+  return 'reseau'
+}
+
 export const getMesCommandes = (signal?: AbortSignal) =>
   lireJson<Commande[]>('/api/commandes', signal)
 

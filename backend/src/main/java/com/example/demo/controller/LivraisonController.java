@@ -12,8 +12,8 @@ import java.util.List;
 // GET /api/livraison/transporteurs : les modes de livraison proposés (US11).
 //
 // Le front l'appelle pour afficher le nom, le délai et les frais de chaque
-// transporteur. Public : un visiteur peut acheter sans compte, et la liste
-// n'a rien de personnel.
+// transporteur. Public : la liste n'a rien de personnel (commander, en
+// revanche, demande d'être connecté).
 //
 // Les valeurs viennent de l'enum Transporteur, la SEULE source des frais de
 // port. Ce que le front affiche ici n'est qu'indicatif : à la création de la

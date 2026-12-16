@@ -1,11 +1,12 @@
 // Mes commandes (US11), sur /mes-commandes : l'historique d'un membre.
 //
 // Réservé aux membres : un visiteur n'a pas de compte donc pas d'historique
-// (le back répond 401). Il voit un message et un bouton « Se connecter ».
+// (le back répond 401). Il voit un message, « Se connecter » et « Créer un
+// compte », qui le ramènent ici ensuite.
 // Les plus récentes viennent en premier : c'est le back qui les trie.
 
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { formaterPrix } from '../api'
 import {
   formaterDate,
@@ -14,6 +15,7 @@ import {
   type Commande,
 } from '../apiCommande'
 import { chemins } from '../chemins'
+import ConnexionRequise from './ConnexionRequise'
 import { useAuth } from '../ContexteAuth'
 
 type Props = {
@@ -21,7 +23,6 @@ type Props = {
 }
 
 function MesCommandes({ onAccueil }: Props) {
-  const navigate = useNavigate()
   const { utilisateur, chargement: verificationSession } = useAuth()
   const idMembre = utilisateur?.id ?? null
 
@@ -52,19 +53,12 @@ function MesCommandes({ onAccueil }: Props) {
 
   if (!utilisateur) {
     return (
-      <section className="page-texte" aria-labelledby="titre-commandes">
-        <h1 id="titre-commandes">Mes commandes</h1>
-        <p className="message">
-          Connectez-vous pour retrouver vos commandes. Une commande passée sans compte se
-          consulte avec son numéro, dans le même navigateur.
-        </p>
-        <button type="button" className="bouton" onClick={() => navigate(chemins.connexion)}>
-          Se connecter
-        </button>
-        <button type="button" className="bouton bouton--contour" onClick={onAccueil}>
-          Retour à l’accueil
-        </button>
-      </section>
+      <ConnexionRequise
+        titre="Mes commandes"
+        message="Connectez-vous pour retrouver vos commandes."
+        suite={chemins.mesCommandes}
+        onAccueil={onAccueil}
+      />
     )
   }
 

@@ -6,7 +6,7 @@ import com.example.demo.model.Commande;
 import com.example.demo.repository.CommandeRepository;
 import com.example.demo.service.CommandeIntrouvableException;
 import com.example.demo.service.CommandeService;
-import com.example.demo.session.SessionCommandes;
+import com.example.demo.service.NonConnecteException;
 import com.example.demo.session.SessionUtilisateur;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,8 +38,8 @@ public class CommandeLectureController {
 
     // GET /api/commandes/{id} : le récapitulatif d'une commande.
     //
-    //  - 200 si la commande est celle du membre connecté, ou celle passée
-    //    par cette session de visiteur ;
+    //  - 200 si la commande est celle du membre connecté ;
+    //  - 401 pour un visiteur (NonConnecteException) ;
     //  - 404 sinon, que la commande n'existe pas ou soit celle de quelqu'un
     //    d'autre : on ne révèle pas qu'un numéro existe
     //    (GestionnaireErreurs).
@@ -48,9 +48,10 @@ public class CommandeLectureController {
     // la recopie pas ici.
     @GetMapping("/api/commandes/{id}")
     public CommandeReponse commande(HttpServletRequest requete, @PathVariable Long id) {
-        Long idUtilisateur = SessionUtilisateur.idConnecte(requete).orElse(null);
+        Long idUtilisateur = SessionUtilisateur.idConnecte(requete)
+                .orElseThrow(NonConnecteException::new);
         Commande commande = commandeService
-                .trouverAccessible(id, idUtilisateur, SessionCommandes.ids(requete))
+                .trouverAccessible(id, idUtilisateur)
                 .orElseThrow(CommandeIntrouvableException::new);
         return CommandeReponse.depuis(commande);
     }
@@ -59,8 +60,7 @@ public class CommandeLectureController {
     // récentes d'abord.
     //
     //  - 200 avec la liste (vide si le membre n'a rien commandé) ;
-    //  - 401 pour un visiteur : il n'a pas de compte, donc pas d'historique.
-    //    Ses commandes de la session se lisent une par une, avec leur numéro.
+    //  - 401 pour un visiteur : il n'a pas de compte, donc pas de commandes.
     @GetMapping("/api/commandes")
     public ResponseEntity<?> mesCommandes(HttpServletRequest requete) {
         return SessionUtilisateur.idConnecte(requete)

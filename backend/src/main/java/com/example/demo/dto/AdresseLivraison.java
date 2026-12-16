@@ -19,8 +19,8 @@ public record AdresseLivraison(
         @Size(max = 100, message = "Le nom ne peut pas dépasser 100 caractères")
         String nom,
 
-        // Un visiteur n'a pas de compte : c'est à cette adresse qu'il
-        // recevrait la confirmation de sa commande
+        // Pré-rempli avec l'email du compte, mais modifiable : c'est à
+        // cette adresse que partirait la confirmation de la commande
         @NotBlank(message = "L'email est obligatoire")
         @Email(message = "Format d'email invalide")
         String email,

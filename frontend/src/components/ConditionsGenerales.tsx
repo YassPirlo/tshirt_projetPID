@@ -82,9 +82,10 @@ function ConditionsGenerales({ onAccueil, onConfidentialite }: Props) {
       <p>
         Vous ajoutez les articles à votre panier, indiquez votre adresse de
         livraison, choisissez le mode de livraison, vérifiez le récapitulatif
-        puis payez. Un compte n’est pas obligatoire pour commander. La vente
-        est conclue quand le paiement est confirmé : la page de confirmation
-        affiche alors votre commande. Si vous avez un compte, elle reste
+        puis payez. Remplir un panier ne demande pas de compte, mais il faut
+        être connecté pour commander : votre panier est alors rattaché à
+        votre compte. La vente est conclue quand le paiement est confirmé :
+        la page de confirmation affiche alors votre commande, qui reste
         visible dans la page Mes commandes.
       </p>
 

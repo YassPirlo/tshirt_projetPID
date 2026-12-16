@@ -1,18 +1,21 @@
 // Livraison (US11), sur /livraison : l'adresse et le mode de livraison.
 //
 // Arrivée ici : bouton « Passer commande » de la page Panier.
-//  1. Le panier doit contenir au moins un article, sinon on renvoie au
+//  1. Il faut un compte : un visiteur voit « Se connecter » et « Créer un
+//     compte », qui le ramènent ici ensuite (le back répondrait 401). Son
+//     panier est rattaché à son compte à la connexion.
+//  2. Le panier doit contenir au moins un article, sinon on renvoie au
 //     panier (le back refuserait la commande avec un 400).
-//  2. Les modes de livraison viennent de GET /api/livraison/transporteurs :
+//  3. Les modes de livraison viennent de GET /api/livraison/transporteurs :
 //     nom, délai et frais. Ces frais ne sont qu'affichés : le serveur les
 //     relit dans l'enum Transporteur à la création de la commande.
-//  3. L'adresse est pré-remplie avec le compte d'un membre connecté. Un
-//     visiteur la tape, avec son email (il n'a pas de compte).
-//  4. « Valider la livraison » envoie POST /api/commandes, puis ouvre le
+//  4. L'adresse est pré-remplie avec celle du compte, et reste modifiable
+//     (livraison chez quelqu'un d'autre, par exemple).
+//  5. « Valider la livraison » envoie POST /api/commandes, puis ouvre le
 //     récapitulatif de la commande créée.
 //
-// Le front n'envoie ni prix ni articles : le serveur prend le panier de la
-// session.
+// Le front n'envoie ni prix ni articles : le serveur prend le panier du
+// compte.
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -23,6 +26,7 @@ import { useAuth } from '../ContexteAuth'
 import { usePanier } from '../ContextePanier'
 import { PAYS_PAR_DEFAUT } from '../pays'
 import ChampsAdresse from './ChampsAdresse'
+import ConnexionRequise from './ConnexionRequise'
 
 type Props = {
   onAccueil: () => void
@@ -42,6 +46,17 @@ function Livraison({ onAccueil }: Props) {
           Chargement…
         </p>
       </section>
+    )
+  }
+
+  if (!utilisateur) {
+    return (
+      <ConnexionRequise
+        titre="Livraison"
+        message="Pour passer commande, connectez-vous ou créez un compte. Votre panier est conservé."
+        suite={chemins.livraison}
+        onAccueil={onAccueil}
+      />
     )
   }
 
@@ -69,8 +84,8 @@ function Livraison({ onAccueil }: Props) {
 }
 
 type PropsFormulaire = {
-  // Le membre connecté, pour pré-remplir l'adresse (null pour un visiteur)
-  utilisateur: Utilisateur | null
+  // Le membre connecté, pour pré-remplir l'adresse
+  utilisateur: Utilisateur
   sousTotal: number
   nombreArticles: number
 }
@@ -78,13 +93,13 @@ type PropsFormulaire = {
 function FormulaireLivraison({ utilisateur, sousTotal, nombreArticles }: PropsFormulaire) {
   const navigate = useNavigate()
 
-  const [prenom, setPrenom] = useState(utilisateur?.prenom ?? '')
-  const [nom, setNom] = useState(utilisateur?.nom ?? '')
-  const [email, setEmail] = useState(utilisateur?.email ?? '')
-  const [adresse, setAdresse] = useState(utilisateur?.adresse ?? '')
-  const [codePostal, setCodePostal] = useState(utilisateur?.codePostal ?? '')
-  const [ville, setVille] = useState(utilisateur?.ville ?? '')
-  const [pays, setPays] = useState(utilisateur?.pays || PAYS_PAR_DEFAUT)
+  const [prenom, setPrenom] = useState(utilisateur.prenom)
+  const [nom, setNom] = useState(utilisateur.nom)
+  const [email, setEmail] = useState(utilisateur.email)
+  const [adresse, setAdresse] = useState(utilisateur.adresse ?? '')
+  const [codePostal, setCodePostal] = useState(utilisateur.codePostal ?? '')
+  const [ville, setVille] = useState(utilisateur.ville ?? '')
+  const [pays, setPays] = useState(utilisateur.pays || PAYS_PAR_DEFAUT)
 
   const [transporteurs, setTransporteurs] = useState<Transporteur[] | null>(null)
   const [erreurTransporteurs, setErreurTransporteurs] = useState(false)
@@ -130,6 +145,9 @@ function FormulaireLivraison({ utilisateur, sousTotal, nombreArticles }: PropsFo
       // une phrase prévue pour être affichée.
       if (e instanceof ErreurHttp && e.statut === 400) {
         setErreur(e.message)
+      } else if (e instanceof ErreurHttp && e.statut === 401) {
+        // Session expirée (30 minutes sans activité) pendant la saisie
+        setErreur('Votre session a expiré. Reconnectez-vous, puis validez à nouveau.')
       } else {
         setErreur('Impossible de créer la commande. Vérifiez votre connexion, puis réessayez.')
       }

@@ -15,23 +15,24 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ErreurHttp, formaterPrix } from '../api'
+import { formaterPrix } from '../api'
 import {
+  erreurLecture,
   formaterDate,
   getCommande,
   LIBELLES_STATUT,
   type Commande,
+  type ErreurLecture,
 } from '../apiCommande'
 import { moyensPaiement } from '../apiPaiement'
 import { chemins } from '../chemins'
+import ConnexionRequise from './ConnexionRequise'
 
 type Props = {
   // Lu dans l'adresse par App.tsx (toujours un nombre entier)
   commandeId: number
   onAccueil: () => void
 }
-
-type Erreur = 'introuvable' | 'reseau'
 
 // « BANCONTACT » -> « Bancontact » : le back envoie le code du moyen
 const nomMoyen = (code: string) =>
@@ -41,7 +42,7 @@ function Recapitulatif({ commandeId, onAccueil }: Props) {
   const navigate = useNavigate()
   const [commande, setCommande] = useState<Commande | null>(null)
   const [chargement, setChargement] = useState(true)
-  const [erreur, setErreur] = useState<Erreur | null>(null)
+  const [erreur, setErreur] = useState<ErreurLecture | null>(null)
 
   useEffect(() => {
     const controleur = new AbortController()
@@ -50,9 +51,7 @@ function Recapitulatif({ commandeId, onAccueil }: Props) {
       .then((donnees) => setCommande(donnees))
       .catch((e) => {
         if (e.name === 'AbortError') return
-        // 404 : commande inexistante, ou passée par quelqu'un d'autre. Le
-        // back ne distingue pas les deux cas, la page non plus.
-        setErreur(e instanceof ErreurHttp && e.statut === 404 ? 'introuvable' : 'reseau')
+        setErreur(erreurLecture(e))
       })
       .finally(() => {
         if (!controleur.signal.aborted) setChargement(false)
@@ -74,13 +73,24 @@ function Recapitulatif({ commandeId, onAccueil }: Props) {
     )
   }
 
+  if (erreur === 'connexion') {
+    return (
+      <ConnexionRequise
+        titre={`Commande n° ${commandeId}`}
+        message="Connectez-vous pour voir cette commande."
+        suite={chemins.commande(commandeId)}
+        onAccueil={onAccueil}
+      />
+    )
+  }
+
   if (erreur || !commande) {
     return (
       <section className="page-texte" aria-labelledby="titre-commande">
         <h1 id="titre-commande">{titre}</h1>
         <p className="message message--erreur" role="alert">
           {erreur === 'introuvable'
-            ? 'Cette commande n’existe pas, ou elle a été passée depuis un autre compte ou un autre navigateur.'
+            ? 'Cette commande n’existe pas, ou elle a été passée depuis un autre compte.'
             : 'Impossible de charger cette commande. Vérifiez votre connexion internet, puis rechargez la page.'}
         </p>
         <button type="button" className="bouton" onClick={onAccueil}>

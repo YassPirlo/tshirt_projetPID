@@ -57,6 +57,20 @@ describe('Récapitulatif', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Cette commande n’existe pas/)
   })
 
+  // Session expirée ou déconnexion : se connecter ramène à cette commande
+  it('401 : propose de se connecter puis de revenir à la commande', async () => {
+    simulerBack({ 'GET /api/commandes/41': { statut: 401, corps: {} } })
+    rendreRecap()
+
+    expect(
+      await screen.findByText('Connectez-vous pour voir cette commande.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Se connecter' }).click()
+    expect(await screen.findByRole('heading', { name: 'Page Connexion' })).toBeInTheDocument()
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/connexion?suite=%2Fcommandes%2F41')
+  })
+
   it('ne présente aucun problème d’accessibilité', async () => {
     simulerBack({ 'GET /api/commandes/41': { statut: 200, corps: commande() } })
     const { container } = rendreRecap()

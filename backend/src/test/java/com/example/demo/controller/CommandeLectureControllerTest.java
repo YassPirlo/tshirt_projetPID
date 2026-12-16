@@ -4,7 +4,6 @@ import com.example.demo.model.Commande;
 import com.example.demo.model.Transporteur;
 import com.example.demo.repository.CommandeRepository;
 import com.example.demo.service.CommandeService;
-import com.example.demo.session.SessionCommandes;
 import com.example.demo.session.SessionUtilisateur;
 
 import org.junit.jupiter.api.Test;
@@ -19,9 +18,9 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,13 +47,6 @@ class CommandeLectureControllerTest {
         return (MockHttpSession) requete.getSession(false);
     }
 
-    // Une session de visiteur qui vient de passer la commande « idCommande »
-    private MockHttpSession sessionVisiteur(Long idCommande) {
-        MockHttpServletRequest requete = new MockHttpServletRequest();
-        SessionCommandes.ajouter(requete, idCommande);
-        return (MockHttpSession) requete.getSession(false);
-    }
-
     private Commande commande(Long id, Long idUtilisateur) {
         Commande commande = new Commande(idUtilisateur, "Léa", "Martin", "lea@face.be",
                 "Rue Haute 12", "4000", "Liège", "BE", Transporteur.BPOST_DOMICILE);
@@ -66,7 +58,7 @@ class CommandeLectureControllerTest {
 
     @Test
     void renvoieLaCommandeDUnMembre() throws Exception {
-        when(commandeService.trouverAccessible(41L, 7L, Set.of()))
+        when(commandeService.trouverAccessible(41L, 7L))
                 .thenReturn(Optional.of(commande(41L, 7L)));
 
         mockMvc.perform(get("/api/commandes/41").session(sessionMembre(7L)))
@@ -77,21 +69,10 @@ class CommandeLectureControllerTest {
                 .andExpect(jsonPath("$.adresseLivraison.ville").value("Liège"));
     }
 
-    // Un visiteur relit sa commande grâce à la session qui l'a passée
-    @Test
-    void renvoieLaCommandeDUnVisiteurDeLaMemeSession() throws Exception {
-        when(commandeService.trouverAccessible(41L, null, Set.of(41L)))
-                .thenReturn(Optional.of(commande(41L, null)));
-
-        mockMvc.perform(get("/api/commandes/41").session(sessionVisiteur(41L)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(41));
-    }
-
     // La commande d'un autre, ou qui n'existe pas : même réponse, 404
     @Test
     void repond404SiLaCommandeNEstPasAccessible() throws Exception {
-        when(commandeService.trouverAccessible(99L, 7L, Set.of()))
+        when(commandeService.trouverAccessible(99L, 7L))
                 .thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/commandes/99").session(sessionMembre(7L)))
@@ -99,13 +80,17 @@ class CommandeLectureControllerTest {
                 .andExpect(jsonPath("$.message").value("Cette commande n'existe pas"));
     }
 
+    // Seuls les membres ont des commandes : un visiteur reçoit 401, sans
+    // que le service soit consulté ni qu'une session soit créée
     @Test
-    void repond404PourUnVisiteurSansSession() throws Exception {
-        when(commandeService.trouverAccessible(41L, null, Set.of()))
-                .thenReturn(Optional.empty());
+    void repond401PourUnVisiteur() throws Exception {
+        MvcResult resultat = mockMvc.perform(get("/api/commandes/41"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Vous n'êtes pas connecté"))
+                .andReturn();
 
-        mockMvc.perform(get("/api/commandes/41"))
-                .andExpect(status().isNotFound());
+        assertThat(resultat.getRequest().getSession(false)).isNull();
+        verifyNoInteractions(commandeService);
     }
 
     @Test

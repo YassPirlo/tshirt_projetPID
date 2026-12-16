@@ -13,13 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.Optional;
-import java.util.Set;
 
 // Commandes (US11). Étape 6 : créer une commande à partir du panier.
 // Étape 7 : qui a le droit de voir (et payer) une commande.
 //
 // Comme PanierService, il ne connaît pas HTTP : le controller lui passe
-// l'id du compte connecté (ou null) et l'id du panier du visiteur (ou null).
+// l'id du compte connecté. Seuls les membres commandent : le controller
+// répond 401 à un visiteur avant d'arriver ici.
 @Service
 public class CommandeService {
 
@@ -37,7 +37,7 @@ public class CommandeService {
 
     // Crée la commande, EN_ATTENTE_PAIEMENT, à partir du panier actuel.
     //
-    // Tout vient du serveur : les articles (le panier de la session), leurs
+    // Tout vient du serveur : les articles (le panier du compte), leurs
     // noms et prix (la table produit, copiés dans la commande), les frais de
     // port (l'enum Transporteur) et les totaux.
     //
@@ -47,8 +47,11 @@ public class CommandeService {
     // Erreurs (400 par GestionnaireErreurs) : PanierVideException,
     // TransporteurInconnuException, AdresseInvalideException.
     @Transactional
-    public Commande creer(Long idUtilisateur, Long idPanierVisiteur, CommandeRequete requete) {
-        Panier panier = panierService.trouver(idUtilisateur, idPanierVisiteur)
+    public Commande creer(Long idUtilisateur, CommandeRequete requete) {
+        if (idUtilisateur == null) {
+            throw new NonConnecteException();
+        }
+        Panier panier = panierService.trouver(idUtilisateur, null)
                 .filter(trouve -> !trouve.getLignes().isEmpty())
                 .orElseThrow(PanierVideException::new);
         Transporteur transporteur = transporteur(requete.transporteur());
@@ -75,10 +78,7 @@ public class CommandeService {
                 .orElseThrow(TransporteurInconnuException::new);
     }
 
-    // La commande, SEULEMENT si cette session a le droit de la voir :
-    //  - commande d'un membre : uniquement ce membre, connecté ;
-    //  - commande d'un visiteur : uniquement la session qui l'a passée
-    //    (idsVisiteur vient de SessionCommandes).
+    // La commande, SEULEMENT si elle appartient au membre connecté.
     // Sinon Optional.empty(), et le controller répond 404 : comme pour une
     // commande qui n'existe pas, pour ne pas révéler qu'un numéro existe.
     //
@@ -86,11 +86,14 @@ public class CommandeService {
     // lecture (CommandeLectureController, Lauryne) et paiement. La règle
     // est écrite une seule fois, ici.
     @Transactional(readOnly = true)
-    public Optional<Commande> trouverAccessible(Long idCommande, Long idUtilisateur,
-                                                Set<Long> idsVisiteur) {
+    //
+    // Une ancienne commande sans compte (utilisateur_id vide, passée avant
+    // que la connexion soit obligatoire) n'est plus accessible à personne.
+    public Optional<Commande> trouverAccessible(Long idCommande, Long idUtilisateur) {
+        if (idUtilisateur == null) {
+            return Optional.empty();
+        }
         return commandeRepository.findById(idCommande)
-                .filter(commande -> commande.getUtilisateurId() == null
-                        ? idsVisiteur.contains(commande.getId())
-                        : commande.getUtilisateurId().equals(idUtilisateur));
+                .filter(commande -> idUtilisateur.equals(commande.getUtilisateurId()));
     }
 }

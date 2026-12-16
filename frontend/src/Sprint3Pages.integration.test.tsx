@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { rendreApp } from './test/rendre'
 import { problemesAccessibilite } from './test/accessibilite'
@@ -46,7 +46,12 @@ describe('Pages du sprint 3', () => {
   it.each(pages)('$adresse affiche sa page', async ({ adresse, titre, onglet }) => {
     rendreApp(adresse)
 
-    expect(await screen.findByRole('heading', { level: 1, name: titre })).toBeInTheDocument()
+    // waitFor plutôt que findByRole : certaines pages affichent d'abord
+    // « Chargement… » sous le même titre, puis un autre bloc (connexion
+    // demandée au visiteur) avec un nouveau titre identique.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: titre })).toBeInTheDocument(),
+    )
     expect(document.title).toBe(onglet)
   })
 

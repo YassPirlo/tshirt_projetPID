@@ -32,6 +32,7 @@ import {
   type MoyenPaiement,
 } from '../apiPaiement'
 import { chemins } from '../chemins'
+import ConnexionRequise from './ConnexionRequise'
 import { usePanier } from '../ContextePanier'
 import { chargerStripe, stripeConfigure } from '../stripe'
 
@@ -95,6 +96,8 @@ function Paiement({ commandeId, onAccueil }: Props) {
   const [erreur, setErreur] = useState<string | null>(null)
   // 404 : commande inexistante, ou passée par quelqu'un d'autre
   const [introuvable, setIntrouvable] = useState(false)
+  // 401 : personne n'est connecté (session expirée, déconnexion)
+  const [connexionRequise, setConnexionRequise] = useState(false)
   // 409 : la commande est déjà payée (ou expédiée, annulée)
   const [dejaPayee, setDejaPayee] = useState(false)
   const [stripe, setStripe] = useState<PaiementStripe | null>(null)
@@ -119,6 +122,7 @@ function Paiement({ commandeId, onAccueil }: Props) {
         return
       } catch (e) {
         if (e instanceof ErreurHttp && e.statut === 404) setIntrouvable(true)
+        else if (e instanceof ErreurHttp && e.statut === 401) setConnexionRequise(true)
         else if (e instanceof ErreurHttp && e.statut === 409) setDejaPayee(true)
         else if (e instanceof ErreurHttp && e.statut === 400) setErreur(PAIEMENT_NON_ABOUTI)
         else setErreur(VERIFICATION_IMPOSSIBLE)
@@ -175,6 +179,7 @@ function Paiement({ commandeId, onAccueil }: Props) {
       navigate(chemins.confirmation(commandeId))
     } catch (e) {
       if (e instanceof ErreurHttp && e.statut === 404) setIntrouvable(true)
+      else if (e instanceof ErreurHttp && e.statut === 401) setConnexionRequise(true)
       else if (e instanceof ErreurHttp && e.statut === 409) setDejaPayee(true)
       // 400, 502 : le back renvoie une phrase prévue pour être affichée
       else if (e instanceof ErreurHttp && (e.statut === 400 || e.statut === 502))
@@ -186,13 +191,24 @@ function Paiement({ commandeId, onAccueil }: Props) {
 
   const titre = `Paiement de la commande n° ${commandeId}`
 
+  if (connexionRequise) {
+    return (
+      <ConnexionRequise
+        titre={titre}
+        message="Connectez-vous pour payer cette commande."
+        suite={chemins.paiement(commandeId)}
+        onAccueil={onAccueil}
+      />
+    )
+  }
+
   if (introuvable) {
     return (
       <section className="formulaire" aria-labelledby="titre-paiement">
         <h1 id="titre-paiement">{titre}</h1>
         <p className="message message--erreur" role="alert">
           Cette commande n’existe pas, ou elle a été passée depuis un autre
-          compte ou un autre navigateur.
+          compte.
         </p>
         <button type="button" className="bouton" onClick={onAccueil}>
           Retour à l’accueil
