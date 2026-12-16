@@ -140,13 +140,26 @@ describe('Panier (US8)', () => {
     ).toHaveAttribute('href', chemins.produit(2, 4))
   })
 
-  it('propose de passer la commande', async () => {
+  // En haut avec le total, et en bas après la liste : pas besoin de
+  // remonter une longue liste pour commander
+  it('propose de passer la commande en haut et en bas de la liste', async () => {
     simulerBack(deuxProduits)
     afficher()
 
-    expect(
-      await screen.findByRole('link', { name: 'Passer la commande' }),
-    ).toHaveAttribute('href', chemins.livraison)
+    const liens = await screen.findAllByRole('link', { name: 'Passer la commande' })
+    expect(liens).toHaveLength(2)
+    for (const lien of liens) expect(lien).toHaveAttribute('href', chemins.livraison)
+  })
+
+  it('affiche le total en haut et son détail en bas', async () => {
+    simulerBack(deuxProduits)
+    afficher()
+
+    expect(texte(await screen.findByText(/Total de votre panier/))).toContain('68,97 €')
+    const resume = screen.getByRole('region', { name: 'Récapitulatif' })
+    expect(texte(resume)).toContain('Articles (3)')
+    expect(texte(resume)).toContain('Calculée à l’étape suivante')
+    expect(texte(resume)).toContain('68,97 €')
   })
 
   it('affiche un message si le panier est vide', async () => {

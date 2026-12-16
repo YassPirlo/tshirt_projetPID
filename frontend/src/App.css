@@ -932,30 +932,167 @@ main {
   font-weight: 600;
 }
 
-/* US8 : « − », quantité, « + » sur une ligne, dans la page Panier */
-.panier-quantite {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* ---------- Page Panier (US8, US9) ----------
+   Le total et l'action en haut, une ligne pleine largeur par article, puis
+   le détail du total et l'action de nouveau en bas. */
+
+.page-panier {
+  max-width: calc(1080px + 2 * var(--marge));
 }
 
-.panier-quantite-valeur {
-  min-width: 2ch;
+.page-panier h1 {
   text-align: center;
 }
 
-/* Boutons carrés de 44 px : taille minimale confortable pour un doigt */
+.panier-entete {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 32px;
+  border-bottom: 1px solid var(--trait);
+  text-align: center;
+}
+
+.panier-entete-total {
+  font-size: clamp(1.2rem, 2.4vw, 1.5rem);
+  font-weight: 600;
+}
+
+/* Le montant à payer : le seul chiffre en police d'affichage */
+.panier-montant {
+  font-family: var(--police-affichage);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.panier-entete-note {
+  color: var(--gris);
+}
+
+.page-texte .panier-entete .bouton {
+  margin-top: 12px;
+}
+
+/* ---------- Une ligne par article ---------- */
+
+.tableau-defilant.panier-articles {
+  margin: 0;
+}
+
+.panier-articles td {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--trait);
+  vertical-align: top;
+}
+
+/* Trois zones comme sur une ligne de facture : l'article, la quantité au
+   milieu, le prix à droite. Préfixées par .panier-articles pour passer
+   devant les règles générales de .tableau-defilant td. */
+.panier-articles .panier-cellule-produit {
+  width: 55%;
+}
+
+.panier-articles .panier-cellule-quantite {
+  width: 25%;
+  padding-inline: 24px;
+}
+
+.panier-articles .panier-cellule-total {
+  text-align: right;
+}
+
+.panier-produit {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* Fond des photos produit : le T-shirt se détache comme sur la fiche */
+.panier-produit-image {
+  flex-shrink: 0;
+  width: 160px;
+  height: 160px;
+  object-fit: contain;
+  background: var(--fond-produit);
+}
+
+.panier-produit-infos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.page-texte .panier-produit-nom {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.page-texte .panier-produit-nom:hover {
+  text-decoration: underline;
+}
+
+.panier-produit-prix {
+  color: var(--gris);
+  font-variant-numeric: tabular-nums;
+}
+
+.panier-ligne-total {
+  padding-top: 4px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* « Retirer » : petit bouton au contour, sous le prix de la ligne */
+.panier-retirer {
+  min-height: 36px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--trait);
+  background: transparent;
+  color: var(--erreur);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.panier-retirer:hover {
+  border-color: var(--erreur);
+}
+
+/* « − 2 + » dans un seul cadre */
+.panier-quantite {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--trait);
+}
+
+.panier-quantite-valeur {
+  display: grid;
+  place-items: center;
+  min-width: 3ch;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 44 px : taille minimale confortable pour un doigt */
 .panier-quantite button {
   width: 44px;
   height: 44px;
-  border: 1px solid var(--encre);
+  border: 0;
   background: transparent;
   color: var(--encre);
   font-size: 1.2rem;
+  cursor: pointer;
 }
 
-.panier-quantite button:hover,
-.panier-retirer:hover {
+.panier-quantite button:hover {
   background: var(--fond-produit);
 }
 
@@ -965,12 +1102,144 @@ main {
   cursor: not-allowed;
 }
 
-.panier-retirer {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--trait);
+.panier-quantite button[aria-disabled='true']:hover {
   background: transparent;
+}
+
+.panier-retirer[aria-disabled='true']:hover {
+  border-color: var(--trait);
+}
+
+/* ---------- Détail du total, en bas ----------
+   Aligné sur le nom des articles (après la photo), comme une addition
+   posée sous la liste. */
+
+.panier-resume {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-left: calc(160px + 24px);
+  padding-top: 24px;
+}
+
+.panier-resume-lignes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.panier-resume-lignes div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.panier-resume-lignes dt {
+  font-weight: 600;
+}
+
+.panier-resume-lignes dd {
+  margin: 0;
+  color: var(--gris);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.panier-resume-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--trait);
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-weight: 700;
+}
+
+.panier-resume-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+
+.page-texte .panier-resume-actions .bouton {
+  margin-top: 0;
+}
+
+.panier-resume .lien {
+  min-height: 32px;
+  color: var(--gris);
+  cursor: pointer;
+}
+
+.panier-resume .lien:hover {
   color: var(--encre);
+}
+
+@media (max-width: 760px) {
+  .panier-produit-image {
+    width: 96px;
+    height: 96px;
+  }
+
+  .panier-produit {
+    gap: 16px;
+  }
+
+  .panier-resume {
+    margin-left: 0;
+  }
+}
+
+/* Téléphone : la quantité passe sous le nom du produit, le prix reste à
+   droite. Seule la disposition des cellules change ; le tableau, sa
+   légende et ses en-têtes restent dans le code. */
+@media (max-width: 560px) {
+  .panier-articles tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-bottom: 1px solid var(--trait);
+  }
+
+  .panier-articles td {
+    border-bottom: 0;
+  }
+
+  .panier-articles .panier-cellule-produit {
+    grid-column: 1 / -1;
+    width: auto;
+    padding-bottom: 12px;
+  }
+
+  .panier-articles .panier-cellule-quantite {
+    width: auto;
+    padding: 0 0 24px calc(72px + 16px);
+  }
+
+  .panier-articles .panier-cellule-total {
+    padding: 0 0 24px;
+  }
+
+  .panier-produit-image {
+    width: 72px;
+    height: 72px;
+  }
+
+  .panier-ligne-total {
+    padding-top: 0;
+  }
+
+  .panier-retirer {
+    margin-top: 8px;
+  }
+
+  .panier-resume-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
 }
 
 /* ---------- Bandeau des cookies ---------- */
