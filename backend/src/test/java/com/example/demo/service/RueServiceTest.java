@@ -103,6 +103,8 @@ class RueServiceTest {
 
         assertThat(service.suggestions("ru", "4000")).isEmpty();
         assertThat(service.suggestions("12 ", "4000")).isEmpty();
+        // Plus de 100 caractères : ce n'est pas un nom de rue
+        assertThat(service.suggestions("rue ".repeat(30), "4000")).isEmpty();
         photon.verify();
     }
 

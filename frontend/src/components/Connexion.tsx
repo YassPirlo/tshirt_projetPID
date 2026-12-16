@@ -61,8 +61,9 @@ function Connexion({ onAccueil, onConnecte, onInscription }: Props) {
     } catch (e) {
       if (e instanceof ErreurHttp && e.statut === 401) {
         setErreur(IDENTIFIANTS_INCORRECTS)
-      } else if (e instanceof ErreurHttp && e.statut === 400) {
-        // Champ vide : le back renvoie le message du champ concerné.
+      } else if (e instanceof ErreurHttp && (e.statut === 400 || e.statut === 429)) {
+        // 400 : champ vide, le back renvoie le message du champ concerné.
+        // 429 : trop d'échecs, le back dit combien de temps attendre.
         setErreur(e.message)
       } else {
         setErreur(SERVEUR_INJOIGNABLE)

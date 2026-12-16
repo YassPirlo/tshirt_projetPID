@@ -22,8 +22,11 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -194,6 +197,19 @@ class UtilisateurServiceTest {
 
         assertThat(utilisateurService.verifier(
                 new ConnexionRequete("inconnu@mail.be", "motdepasse123"))).isEmpty();
+    }
+
+    // Email inconnu : BCrypt tourne quand même, pour que le temps de
+    // réponse ne révèle pas quels emails ont un compte
+    @Test
+    void faitTravaillerBCryptMemePourUnEmailInconnu() {
+        PasswordEncoder espion = spy(new BCryptPasswordEncoder());
+        UtilisateurService service = new UtilisateurService(utilisateurRepository, espion, adresseService);
+        when(utilisateurRepository.findByEmail("inconnu@mail.be")).thenReturn(Optional.empty());
+
+        assertThat(service.verifier(new ConnexionRequete("inconnu@mail.be", "motdepasse123"))).isEmpty();
+
+        verify(espion).matches(eq("motdepasse123"), anyString());
     }
 
     // Le hachage stocké ne doit jamais servir de mot de passe : quelqu'un

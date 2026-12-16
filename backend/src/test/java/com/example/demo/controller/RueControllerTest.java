@@ -48,6 +48,26 @@ class RueControllerTest {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    // Pas plus de 60 recherches par minute depuis une même adresse IP
+    @Test
+    void limiteLeNombreDAppelsParAdresseIp() throws Exception {
+        when(rueService.suggestions("rue", "")).thenReturn(List.of());
+        for (int i = 0; i < RueController.APPELS_PAR_MINUTE; i++) {
+            mockMvc.perform(get("/api/rues").param("q", "rue")
+                            .with(r -> { r.setRemoteAddr("203.0.113.20"); return r; }))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(get("/api/rues").param("q", "rue")
+                        .with(r -> { r.setRemoteAddr("203.0.113.20"); return r; }))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value(RueController.TROP_D_APPELS));
+        // Une autre adresse n'est pas touchée
+        mockMvc.perform(get("/api/rues").param("q", "rue")
+                        .with(r -> { r.setRemoteAddr("203.0.113.21"); return r; }))
+                .andExpect(status().isOk());
+    }
+
     // Photon en panne : 502 avec un message, le front s'en passe
     @Test
     void photonIndisponibleDonne502() throws Exception {
