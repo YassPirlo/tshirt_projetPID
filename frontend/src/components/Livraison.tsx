@@ -22,6 +22,7 @@ import { chemins } from '../chemins'
 import { useAuth } from '../ContexteAuth'
 import { usePanier } from '../ContextePanier'
 import { PAYS_PAR_DEFAUT } from '../pays'
+import ChampRue from './ChampRue'
 import ChampsAdresse from './ChampsAdresse'
 
 type Props = {
@@ -199,18 +200,7 @@ function FormulaireLivraison({ utilisateur, sousTotal, nombreArticles }: PropsFo
           />
         </label>
 
-        <label>
-          Adresse
-          <input
-            type="text"
-            name="adresse"
-            autoComplete="street-address"
-            required
-            maxLength={255}
-            value={adresse}
-            onChange={(e) => setAdresse(e.target.value)}
-          />
-        </label>
+        <ChampRue adresse={adresse} codePostal={codePostal} onAdresse={setAdresse} />
 
         <ChampsAdresse
           pays={pays}
