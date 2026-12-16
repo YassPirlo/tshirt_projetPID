@@ -8,11 +8,13 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { chemins, modeles } from '../chemins'
 import { FournisseurAuth } from '../FournisseurAuth'
 import { FournisseurPanier } from '../FournisseurPanier'
+import { Adresse } from './Adresse'
 
 export function rendreCommande(adresse: string, modele: string, page: ReactNode) {
   const autres: Record<string, string> = {
     [chemins.livraison]: 'Page Livraison',
     [chemins.connexion]: 'Page Connexion',
+    [chemins.inscription]: 'Page Inscription',
     [chemins.mesCommandes]: 'Page Mes commandes',
     [modeles.commande]: 'Page Récapitulatif',
     [modeles.paiement]: 'Page Paiement',
@@ -30,6 +32,7 @@ export function rendreCommande(adresse: string, modele: string, page: ReactNode)
               <Route key={chemin} path={chemin} element={<h1>{titre}</h1>} />
             ))}
           </Routes>
+          <Adresse />
         </MemoryRouter>
       </FournisseurPanier>
     </FournisseurAuth>,

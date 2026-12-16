@@ -4,10 +4,8 @@ import com.example.demo.model.Commande;
 import com.example.demo.model.Produit;
 import com.example.demo.repository.CommandeRepository;
 import com.example.demo.repository.ProduitRepository;
-import com.example.demo.session.SessionCommandes;
 import com.example.demo.session.SessionUtilisateur;
 
-import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,7 +16,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,9 +71,16 @@ class CommandeIntegrationTest {
                 .content(corps));
     }
 
-    // Visiteur avec 2 bleus et 1 blanc
+    // Session du membre 7, connecté, panier vide
+    private static MockHttpSession membre() {
+        MockHttpServletRequest requete = new MockHttpServletRequest();
+        SessionUtilisateur.ouvrir(requete, 7L);
+        return (MockHttpSession) requete.getSession(false);
+    }
+
+    // Membre 7 avec 2 bleus et 1 blanc
     private MockHttpSession panierRempli() throws Exception {
-        MockHttpSession session = new MockHttpSession();
+        MockHttpSession session = membre();
         ajouter(session, 3);
         ajouter(session, 3);
         ajouter(session, 1);
@@ -122,12 +126,7 @@ class CommandeIntegrationTest {
 
     @Test
     void laCommandeDUnMembreEstRattacheeASonCompte() throws Exception {
-        MockHttpServletRequest requete = new MockHttpServletRequest();
-        SessionUtilisateur.ouvrir(requete, 7L);
-        MockHttpSession membre = (MockHttpSession) requete.getSession(false);
-        ajouter(membre, 3);
-
-        commander(membre, VALIDE).andExpect(status().isCreated());
+        commander(panierRempli(), VALIDE).andExpect(status().isCreated());
 
         assertThat(commandeRepository.findByUtilisateurIdOrderByDateDesc(7L)).hasSize(1);
     }
@@ -147,7 +146,7 @@ class CommandeIntegrationTest {
 
     @Test
     void unPanierVideRepond400() throws Exception {
-        commander(new MockHttpSession(), VALIDE)
+        commander(membre(), VALIDE)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Votre panier est vide"));
         assertThat(commandeRepository.count()).isZero();
@@ -180,29 +179,28 @@ class CommandeIntegrationTest {
                         .value("L'adresse de livraison est obligatoire"));
     }
 
-    // ---- Étape 7 : la commande d'un visiteur est retenue dans sa session ----
+    // ---- Commander demande un compte connecté ----
 
+    // Un visiteur peut remplir un panier, mais pas commander : 401, rien
+    // n'est créé, et son panier reste intact
     @Test
-    void laCommandeDUnVisiteurEstRetenueDansSaSession() throws Exception {
-        MockHttpSession session = panierRempli();
+    void unVisiteurNePeutPasCommander() throws Exception {
+        MockHttpSession visiteur = new MockHttpSession();
+        ajouter(visiteur, 3);
 
-        MvcResult resultat = commander(session, VALIDE)
-                .andExpect(status().isCreated())
-                .andReturn();
+        commander(visiteur, VALIDE)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Vous n'êtes pas connecté"));
 
-        Integer id = JsonPath.read(resultat.getResponse().getContentAsString(), "$.id");
-        assertThat(SessionCommandes.ids(resultat.getRequest())).containsExactly(id.longValue());
+        assertThat(commandeRepository.count()).isZero();
+        mockMvc.perform(get("/api/panier").session(visiteur))
+                .andExpect(jsonPath("$.nombreArticles").value(1));
     }
 
+    // Sans panier non plus : 401 plutôt que « panier vide »
     @Test
-    void laCommandeDUnMembreNEstPasMiseEnSession() throws Exception {
-        MockHttpServletRequest requete = new MockHttpServletRequest();
-        SessionUtilisateur.ouvrir(requete, 7L);
-        MockHttpSession membre = (MockHttpSession) requete.getSession(false);
-        ajouter(membre, 3);
-
-        MvcResult resultat = commander(membre, VALIDE).andExpect(status().isCreated()).andReturn();
-
-        assertThat(SessionCommandes.ids(resultat.getRequest())).isEmpty();
+    void unVisiteurSansPanierRecoitAussi401() throws Exception {
+        commander(new MockHttpSession(), VALIDE)
+                .andExpect(status().isUnauthorized());
     }
 }

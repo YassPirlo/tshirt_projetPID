@@ -116,8 +116,9 @@ CREATE TABLE ligne_panier (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Commande (US10, US11). L'adresse de livraison est COPIEE : changer son
--- profil ensuite ne modifie pas une commande deja passee. utilisateur_id
--- est vide pour un visiteur.
+-- profil ensuite ne modifie pas une commande deja passee. Il faut un compte
+-- pour commander ; utilisateur_id n'est vide que pour d'anciennes commandes
+-- de test passees sans compte (colonne laissee NULL-able pour elles).
 -- transporteur, statut et moyen_paiement contiennent le nom d'un enum
 -- Java (BPOST_DOMICILE, EN_ATTENTE_PAIEMENT, CARTE_CREDIT...).
 CREATE TABLE commande (

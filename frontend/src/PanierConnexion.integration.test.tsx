@@ -65,6 +65,7 @@ function demarrerFauxBack({ connecte }: { connecte: boolean }) {
               : PANIER_VIDE,
         )
       case '/api/categories':
+      case '/api/livraison/transporteurs':
         return json([])
       default:
         return json({}, 404)
@@ -113,6 +114,48 @@ describe('Le panier suit la connexion et la déconnexion (US8)', () => {
     expect(appels.lastIndexOf('/api/panier')).toBeGreaterThan(
       appels.indexOf('/api/connexion'),
     )
+  })
+
+  // Commander demande un compte : le visiteur passe par la connexion, puis
+  // revient à la livraison avec son panier rattaché au compte
+  it('un visiteur se connecte pour commander, puis revient à la livraison', async () => {
+    demarrerFauxBack({ connecte: false })
+    rendreApp(chemins.panier)
+    const utilisateur = userEvent.setup()
+
+    await utilisateur.click(await screen.findByRole('link', { name: 'Passer la commande' }))
+    expect(await screen.findByText(/connectez-vous ou créez un compte/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Prénom')).not.toBeInTheDocument()
+
+    await utilisateur.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Se connecter' }),
+    )
+    expect(window.location.pathname).toBe(chemins.connexion)
+    await utilisateur.type(await screen.findByLabelText('Email'), compte.email)
+    await utilisateur.type(screen.getByLabelText('Mot de passe'), 'motdepasse123')
+    await utilisateur.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Se connecter' }),
+    )
+
+    // De retour sur la livraison, adresse pré-remplie avec le compte
+    expect(await screen.findByLabelText('Prénom')).toHaveValue('Léa')
+    expect(window.location.pathname).toBe(chemins.livraison)
+    expect(screen.getByText(/4 articles pour un sous-total de/)).toBeInTheDocument()
+  })
+
+  // Un lien piégé (?suite=//autre-site) ne fait pas quitter le site
+  it('après la connexion, ignore une suite qui mène hors du site', async () => {
+    demarrerFauxBack({ connecte: false })
+    rendreApp('/connexion?suite=%2F%2Fexemple.com')
+    const utilisateur = userEvent.setup()
+
+    await utilisateur.type(await screen.findByLabelText('Email'), compte.email)
+    await utilisateur.type(screen.getByLabelText('Mot de passe'), 'motdepasse123')
+    await utilisateur.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Se connecter' }),
+    )
+
+    await waitFor(() => expect(window.location.pathname).toBe(chemins.profil))
   })
 
   it('après la déconnexion, n’affiche plus le panier du membre', async () => {

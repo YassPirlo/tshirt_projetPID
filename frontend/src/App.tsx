@@ -16,7 +16,7 @@ import {
   type Categorie,
   type Produit,
 } from './api'
-import { chemins, lireId, modeles } from './chemins'
+import { chemins, lireId, lireSuite, modeles } from './chemins'
 import EnTete from './components/EnTete'
 import SilkBackground from './components/SilkBackground'
 import Accueil from './components/Accueil'
@@ -71,7 +71,9 @@ const TITRES: Record<string, string> = {
 // (onAccueil, onChoisir…) et c'est App qui les traduit en adresses.
 function App() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  // Page où revenir après la connexion ou l'inscription (?suite=…)
+  const suite = lireSuite(search)
   const typeNavigation = useNavigationType()
 
   // Identifiants lus dans l'adresse (null si on est sur une autre page).
@@ -420,9 +422,12 @@ function App() {
                 onAccueil={revenirAccueil}
                 onInscrit={() => {
                   void rafraichirPanier()
-                  revenirAccueil()
+                  if (suite) navigate(suite)
+                  else revenirAccueil()
                 }}
-                onConnexion={() => navigate(chemins.connexion)}
+                onConnexion={() =>
+                  navigate(suite ? chemins.connexionPuis(suite) : chemins.connexion)
+                }
               />
             }
           />
@@ -433,9 +438,11 @@ function App() {
                 onAccueil={revenirAccueil}
                 onConnecte={() => {
                   void rafraichirPanier()
-                  navigate(chemins.profil)
+                  navigate(suite ?? chemins.profil)
                 }}
-                onInscription={() => navigate(chemins.inscription)}
+                onInscription={() =>
+                  navigate(suite ? chemins.inscriptionPuis(suite) : chemins.inscription)
+                }
               />
             }
           />

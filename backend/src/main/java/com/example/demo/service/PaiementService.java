@@ -10,14 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.util.Set;
 
 // Paiement d'une commande (US10). Étape 9 : démarrer le paiement.
 // Étape 11 : confirmer un paiement par carte ou Bancontact.
 //
 // Comme les autres services, il ne connaît pas HTTP : le controller lui
-// passe le compte connecté (ou null), les commandes de la session visiteur
-// et le panier de la session visiteur (ou null).
+// passe l'id du compte connecté (seuls les membres commandent et paient).
 @Service
 public class PaiementService {
 
@@ -55,15 +53,14 @@ public class PaiementService {
     //
     // Erreurs (GestionnaireErreurs) :
     //  - CommandeIntrouvableException (404) : pas de commande accessible à
-    //    cette session (la règle est dans CommandeService.trouverAccessible) ;
+    //    ce membre (la règle est dans CommandeService.trouverAccessible) ;
     //  - MoyenPaiementInconnuException (400) ;
     //  - CommandeNonPayableException (409) : plus en attente de paiement ;
     //  - PaiementIndisponibleException (502) : Stripe ne répond pas.
     @Transactional
-    public Resultat payer(Long idCommande, String codeMoyen, Long idUtilisateur,
-                          Set<Long> idsCommandesVisiteur, Long idPanierVisiteur) {
+    public Resultat payer(Long idCommande, String codeMoyen, Long idUtilisateur) {
         Commande commande = commandeService
-                .trouverAccessible(idCommande, idUtilisateur, idsCommandesVisiteur)
+                .trouverAccessible(idCommande, idUtilisateur)
                 .orElseThrow(CommandeIntrouvableException::new);
         MoyenPaiement moyen = MoyenPaiement.depuisCode(codeMoyen)
                 .orElseThrow(MoyenPaiementInconnuException::new);
@@ -84,7 +81,7 @@ public class PaiementService {
 
         commande.setReferencePaiement(null);
         commande.setStatut(StatutCommande.PAYEE);
-        panierService.vider(idUtilisateur, idPanierVisiteur);
+        panierService.vider(idUtilisateur, null);
         return new Resultat(commandeRepository.save(commande), null);
     }
 
@@ -106,10 +103,9 @@ public class PaiementService {
     // (409, expédiée ou annulée), PaiementNonAboutiException (400),
     // PaiementIndisponibleException (502, Stripe ne répond pas).
     @Transactional
-    public Commande confirmer(Long idCommande, Long idUtilisateur,
-                              Set<Long> idsCommandesVisiteur, Long idPanierVisiteur) {
+    public Commande confirmer(Long idCommande, Long idUtilisateur) {
         Commande commande = commandeService
-                .trouverAccessible(idCommande, idUtilisateur, idsCommandesVisiteur)
+                .trouverAccessible(idCommande, idUtilisateur)
                 .orElseThrow(CommandeIntrouvableException::new);
         if (commande.getStatut() == StatutCommande.PAYEE) {
             return commande;
@@ -137,7 +133,7 @@ public class PaiementService {
         }
 
         commande.setStatut(StatutCommande.PAYEE);
-        panierService.vider(idUtilisateur, idPanierVisiteur);
+        panierService.vider(idUtilisateur, null);
         return commandeRepository.save(commande);
     }
 

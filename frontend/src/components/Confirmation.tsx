@@ -12,10 +12,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ErreurHttp, formaterPrix } from '../api'
-import { getCommande, type Commande } from '../apiCommande'
+import { formaterPrix } from '../api'
+import { erreurLecture, getCommande, type Commande, type ErreurLecture } from '../apiCommande'
 import { chemins } from '../chemins'
 import { useAuth } from '../ContexteAuth'
+import ConnexionRequise from './ConnexionRequise'
 
 type Props = {
   // Lu dans l'adresse par App.tsx (toujours un nombre entier)
@@ -23,14 +24,12 @@ type Props = {
   onAccueil: () => void
 }
 
-type Erreur = 'introuvable' | 'reseau'
-
 function Confirmation({ commandeId, onAccueil }: Props) {
   const navigate = useNavigate()
   const { utilisateur } = useAuth()
   const [commande, setCommande] = useState<Commande | null>(null)
   const [chargement, setChargement] = useState(true)
-  const [erreur, setErreur] = useState<Erreur | null>(null)
+  const [erreur, setErreur] = useState<ErreurLecture | null>(null)
 
   useEffect(() => {
     const controleur = new AbortController()
@@ -39,7 +38,7 @@ function Confirmation({ commandeId, onAccueil }: Props) {
       .then((donnees) => setCommande(donnees))
       .catch((e) => {
         if (e.name === 'AbortError') return
-        setErreur(e instanceof ErreurHttp && e.statut === 404 ? 'introuvable' : 'reseau')
+        setErreur(erreurLecture(e))
       })
       .finally(() => {
         if (!controleur.signal.aborted) setChargement(false)
@@ -62,6 +61,17 @@ function Confirmation({ commandeId, onAccueil }: Props) {
     libelle = payee ? 'Merci pour votre commande' : 'Le paiement n’a pas abouti'
   }
 
+  if (erreur === 'connexion') {
+    return (
+      <ConnexionRequise
+        titre={`Confirmation de la commande n° ${commandeId}`}
+        message="Connectez-vous pour voir cette commande."
+        suite={chemins.confirmation(commandeId)}
+        onAccueil={onAccueil}
+      />
+    )
+  }
+
   return (
     <section className="page-texte" aria-labelledby="titre-confirmation">
       <h1 id="titre-confirmation" ref={titre} tabIndex={-1}>
@@ -78,7 +88,7 @@ function Confirmation({ commandeId, onAccueil }: Props) {
         <>
           <p className="message message--erreur" role="alert">
             {erreur === 'introuvable'
-              ? 'Cette commande n’existe pas, ou elle a été passée depuis un autre compte ou un autre navigateur.'
+              ? 'Cette commande n’existe pas, ou elle a été passée depuis un autre compte.'
               : 'Impossible de vérifier votre commande. Vérifiez votre connexion internet, puis rechargez la page.'}
           </p>
           <button type="button" className="bouton" onClick={onAccueil}>

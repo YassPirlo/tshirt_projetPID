@@ -8,6 +8,7 @@ import com.example.demo.service.EmailDejaUtiliseException;
 import com.example.demo.service.LigneIntrouvableException;
 import com.example.demo.service.MotDePasseIncorrectException;
 import com.example.demo.service.MoyenPaiementInconnuException;
+import com.example.demo.service.NonConnecteException;
 import com.example.demo.service.PaiementIndisponibleException;
 import com.example.demo.service.PaiementNonAboutiException;
 import com.example.demo.service.PanierVideException;
@@ -110,6 +111,15 @@ public class GestionnaireErreurs {
 
     // Sprint 3 : commande inexistante, ou passée par quelqu'un d'autre.
     // Même réponse dans les deux cas : on ne révèle pas qu'un numéro existe.
+    // Sprint 3 : commander, payer ou relire une commande sans être connecté.
+    // Même message que GET /api/profil et GET /api/commandes pour un visiteur.
+    @ExceptionHandler(NonConnecteException.class)
+    public ResponseEntity<ErreurReponse> nonConnecte(NonConnecteException exception) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(new ErreurReponse("Vous n'êtes pas connecté"));
+    }
+
     @ExceptionHandler(CommandeIntrouvableException.class)
     public ResponseEntity<ErreurReponse> commandeIntrouvable(CommandeIntrouvableException exception) {
         return ResponseEntity

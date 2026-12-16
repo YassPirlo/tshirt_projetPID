@@ -18,7 +18,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -62,14 +61,14 @@ class PaiementServiceTest {
                 "4000", "Liège", "BE", Transporteur.BPOST_DOMICILE);
         ReflectionTestUtils.setField(commande, "id", 41L);
         ReflectionTestUtils.setField(commande, "total", new BigDecimal("48.93"));
-        when(commandeService.trouverAccessible(41L, 7L, Set.of())).thenReturn(Optional.of(commande));
+        when(commandeService.trouverAccessible(41L, 7L)).thenReturn(Optional.of(commande));
         when(commandeRepository.save(any(Commande.class))).thenAnswer(appel -> appel.getArgument(0));
         when(passerelleStripe.creerPaiement(anyLong(), any(), any()))
                 .thenReturn(new IntentionPaiement("pi_123", "pi_123_secret_abc"));
     }
 
     private PaiementService.Resultat payer(String moyen) {
-        return paiementService.payer(41L, moyen, 7L, Set.of(), null);
+        return paiementService.payer(41L, moyen, 7L);
     }
 
     @Test
@@ -118,7 +117,7 @@ class PaiementServiceTest {
 
     @Test
     void uneCommandeInaccessibleEstIntrouvable() {
-        assertThatThrownBy(() -> paiementService.payer(41L, "PAYPAL", 8L, Set.of(), null))
+        assertThatThrownBy(() -> paiementService.payer(41L, "PAYPAL", 8L))
                 .isInstanceOf(CommandeIntrouvableException.class);
         verifyNoInteractions(passerelleStripe, panierService);
     }
@@ -169,7 +168,7 @@ class PaiementServiceTest {
     }
 
     private Commande confirmer() {
-        return paiementService.confirmer(41L, 7L, Set.of(), null);
+        return paiementService.confirmer(41L, 7L);
     }
 
     @Test
@@ -240,7 +239,7 @@ class PaiementServiceTest {
 
     @Test
     void uneCommandeInaccessibleNePeutPasEtreConfirmee() {
-        assertThatThrownBy(() -> paiementService.confirmer(41L, 8L, Set.of(), null))
+        assertThatThrownBy(() -> paiementService.confirmer(41L, 8L))
                 .isInstanceOf(CommandeIntrouvableException.class);
         verifyNoInteractions(passerelleStripe, panierService);
     }

@@ -27,7 +27,9 @@ import java.util.List;
 //  - chaque ligne copie le nom et le prix du produit (LigneCommande) ;
 //  - les frais de port et les totaux sont calculés par le serveur.
 //
-// utilisateurId est null pour une commande passée par un visiteur.
+// utilisateurId : le compte qui a passé la commande. Il n'est null que pour
+// les anciennes commandes de test passées sans compte, avant que la
+// connexion soit obligatoire ; personne ne peut plus les lire.
 @Entity
 public class Commande {
 
