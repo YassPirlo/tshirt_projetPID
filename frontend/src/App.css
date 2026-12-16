@@ -1111,14 +1111,12 @@ main {
 }
 
 /* ---------- Détail du total, en bas ----------
-   Aligné sur le nom des articles (après la photo), comme une addition
-   posée sous la liste. */
+   Aligné sur le bord gauche des photos, comme le reste de la liste. */
 
 .panier-resume {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-left: calc(160px + 24px);
   padding-top: 24px;
 }
 
@@ -1187,10 +1185,6 @@ main {
 
   .panier-produit {
     gap: 16px;
-  }
-
-  .panier-resume {
-    margin-left: 0;
   }
 }
 
