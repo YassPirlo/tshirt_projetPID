@@ -22,6 +22,7 @@ import {
   LIBELLES_STATUT,
   type Commande,
 } from '../apiCommande'
+import { moyensPaiement } from '../apiPaiement'
 import { chemins } from '../chemins'
 
 type Props = {
@@ -31,6 +32,10 @@ type Props = {
 }
 
 type Erreur = 'introuvable' | 'reseau'
+
+// « BANCONTACT » -> « Bancontact » : le back envoie le code du moyen
+const nomMoyen = (code: string) =>
+  moyensPaiement.find((moyen) => moyen.code === code)?.nom ?? code
 
 function Recapitulatif({ commandeId, onAccueil }: Props) {
   const navigate = useNavigate()
@@ -95,7 +100,7 @@ function Recapitulatif({ commandeId, onAccueil }: Props) {
       <p>
         Passée le {formaterDate(commande.date)}. Statut :{' '}
         <strong>{LIBELLES_STATUT[commande.statut]}</strong>
-        {commande.moyenPaiement ? <> (payée par {commande.moyenPaiement})</> : null}
+        {commande.moyenPaiement ? <> (payée par {nomMoyen(commande.moyenPaiement)})</> : null}
       </p>
 
       <div className="tableau-defilant">
