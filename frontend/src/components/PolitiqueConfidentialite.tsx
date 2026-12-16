@@ -37,8 +37,10 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
       <p>
         <strong>Si vous naviguez sans compte, aucune donnée personnelle.</strong>{' '}
         Le site n'utilise aucun cookie publicitaire. La police de caractères
-        et les images sont hébergées avec le site. Le seul service extérieur
-        est Stripe, et uniquement sur la page Paiement (voir plus bas).
+        et les images sont hébergées avec le site. Deux services extérieurs
+        sont utilisés : Photon, pour proposer des noms de rues pendant que
+        vous tapez votre adresse, et Stripe, uniquement sur la page Paiement
+        (voir plus bas).
       </p>
       <p>
         <strong>Si vous créez un compte</strong>, nous enregistrons votre
@@ -100,6 +102,23 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
         Elles sont conservées pendant la durée imposée par ces obligations,
         puis supprimées. Elles ne sont jamais vendues. Si vous avez un compte,
         vous retrouvez vos commandes dans la page Mes commandes.
+      </p>
+
+      <h2>Les suggestions de rues</h2>
+      <p>
+        Quand vous tapez votre adresse (inscription, profil ou livraison), le
+        site vous propose des noms de rues. Pour cela, le serveur de FACE
+        envoie à <strong>Photon</strong>, un service de recherche gratuit basé
+        sur les données OpenStreetMap et géré par la société komoot,{' '}
+        <strong>uniquement le début du nom de la rue et le code postal</strong>.
+        Votre numéro de maison, votre nom, votre adresse e-mail et votre
+        adresse IP ne lui sont jamais envoyés : votre navigateur ne contacte
+        pas Photon, c'est le serveur de FACE qui le fait.
+      </p>
+      <p>
+        Ces suggestions ne sont qu'une aide : si une rue est introuvable, le
+        site vous le signale, mais vous pouvez quand même valider votre
+        adresse.
       </p>
 
       <h2>Le paiement</h2>

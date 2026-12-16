@@ -139,6 +139,22 @@ export const getProduit = (id: number, signal?: AbortSignal) =>
 export const getLocalites = (codePostal: string, signal?: AbortSignal) =>
   lireJson<string[]>(`/api/localites?codePostal=${encodeURIComponent(codePostal)}`, signal)
 
+// Une rue proposée pendant la saisie de l'adresse
+export type Rue = {
+  nom: string
+  codePostal: string
+  ville: string
+}
+
+// Suggestions de rues (OpenStreetMap, via Photon côté back). Avec un code
+// postal à 4 chiffres, seules les rues de ce code. Lève une ErreurHttp 502
+// si le service est indisponible : le formulaire s'en passe alors.
+export const getRues = (debut: string, codePostal: string, signal?: AbortSignal) =>
+  lireJson<Rue[]>(
+    `/api/rues?q=${encodeURIComponent(debut)}&codePostal=${encodeURIComponent(codePostal)}`,
+    signal,
+  )
+
 // US6 : le compte actuellement connecté, d'après le cookie de session.
 // Lève une ErreurHttp 401 si personne n'est connecté : c'est ce que
 // ContexteAuth utilise au démarrage pour savoir s'il reste une session.

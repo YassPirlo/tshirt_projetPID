@@ -27,6 +27,7 @@ import { envoyerJson, ErreurHttp, type Utilisateur } from '../api'
 import { useAuth } from '../ContexteAuth'
 import { chemins } from '../chemins'
 import { PAYS_PAR_DEFAUT } from '../pays'
+import ChampRue from './ChampRue'
 import ChampsAdresse from './ChampsAdresse'
 import JaugeMotDePasse from './JaugeMotDePasse'
 
@@ -149,18 +150,7 @@ function Inscription({ onAccueil, onInscrit, onConnexion }: Props) {
 
         {/* autoComplete : le navigateur peut remplir l'adresse enregistrée
             de l'utilisateur, en respectant les noms standard. */}
-        <label>
-          Adresse
-          <input
-            type="text"
-            name="adresse"
-            autoComplete="street-address"
-            required
-            maxLength={255}
-            value={adresse}
-            onChange={(e) => setAdresse(e.target.value)}
-          />
-        </label>
+        <ChampRue adresse={adresse} codePostal={codePostal} onAdresse={setAdresse} />
 
         <ChampsAdresse
           pays={pays}

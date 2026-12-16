@@ -14,6 +14,7 @@ import com.example.demo.service.PaiementNonAboutiException;
 import com.example.demo.service.PanierVideException;
 import com.example.demo.service.ProduitIntrouvableException;
 import com.example.demo.service.QuantiteInvalideException;
+import com.example.demo.service.RechercheRueIndisponibleException;
 import com.example.demo.service.TransporteurInconnuException;
 
 import org.springframework.http.HttpStatus;
@@ -152,6 +153,15 @@ public class GestionnaireErreurs {
         return ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
                 .body(new ErreurReponse("Le paiement est momentanément indisponible, réessayez plus tard"));
+    }
+
+    // Suggestions de rues : Photon injoignable ou trop lent. 502 comme
+    // pour Stripe ; le formulaire continue sans suggestions.
+    @ExceptionHandler(RechercheRueIndisponibleException.class)
+    public ResponseEntity<ErreurReponse> rechercheRueIndisponible(RechercheRueIndisponibleException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(new ErreurReponse("Les suggestions de rues sont momentanément indisponibles"));
     }
 
     // Sprint 3 : confirmation d'un paiement qui n'a pas abouti chez Stripe

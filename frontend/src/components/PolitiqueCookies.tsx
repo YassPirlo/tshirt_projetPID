@@ -106,9 +106,9 @@ function PolitiqueCookies({ consentement, onAccueil, onModifierChoix }: Props) {
       </div>
       <p>
         C'est tout : aucun cookie publicitaire, aucun réseau social. Le seul
-        service extérieur est Stripe, et ses cookies antifraude ne sont
-        déposés que sur la page Paiement, quand vous payez par carte ou par
-        Bancontact. Si un outil de mesure d'audience est ajouté, il
+        service extérieur qui dépose des cookies est Stripe, et ses cookies
+        antifraude ne sont déposés que sur la page Paiement, quand vous payez
+        par carte ou par Bancontact. Si un outil de mesure d'audience est ajouté, il
         apparaîtra dans ce tableau et ne s'activera que si vous l'acceptez.
       </p>
 
