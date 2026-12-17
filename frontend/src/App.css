@@ -944,7 +944,20 @@ main {
   text-align: center;
 }
 
-.panier-entete {
+/* Panier vide ou erreur : centré sous le titre, comme le haut du panier
+   rempli (le .message général est calé à gauche, pour les pages de texte) */
+.panier-message {
+  align-items: center;
+  margin: 24px auto 0;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.page-texte .panier-message .bouton {
+  margin-top: 0;
+}
+
+
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -130,7 +130,7 @@ function Panier({ onAccueil }: Props) {
         {chargement && <p>Chargement du panier…</p>}
 
         {!chargement && erreur && (
-          <div className="message message--erreur" role="alert">
+          <div className="message message--erreur panier-message" role="alert">
             <p>{erreur}</p>
             <button
               type="button"
@@ -143,7 +143,7 @@ function Panier({ onAccueil }: Props) {
         )}
 
         {!chargement && !erreur && vide && (
-          <div className="message">
+          <div className="message panier-message">
             <p>Votre panier est vide.</p>
             <button
               type="button"
