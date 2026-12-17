@@ -384,6 +384,7 @@ class UtilisateurServiceTest {
         utilisateurService.inscrire(requete("yassine@mail.be"));
 
         verify(adresseService).verifier("BE", "1000", "Bruxelles");
+        verify(adresseService).verifierRue("12 rue des Tests", "1000");
         Utilisateur enregistre = capturerUtilisateurEnregistre();
         assertThat(enregistre.getPays()).isEqualTo("BE");
         assertThat(enregistre.getCgvAccepteesLe()).isNotNull();
@@ -409,5 +410,34 @@ class UtilisateurServiceTest {
                 .isInstanceOf(AdresseInvalideException.class);
 
         verify(utilisateurRepository, never()).save(any(Utilisateur.class));
+    }
+
+    @Test
+    void verifieLaRueQuandLAdresseChange() {
+        Utilisateur compte = compteEnBase(42L, "yassine@mail.be");
+        when(utilisateurRepository.findById(42L)).thenReturn(Optional.of(compte));
+        when(utilisateurRepository.findByEmail("marie@mail.be")).thenReturn(Optional.empty());
+        doThrow(new AdresseInvalideException("Cette rue n'existe pas dans ce code postal."))
+                .when(adresseService).verifierRue("5 avenue Louise", "1050");
+
+        assertThatThrownBy(() -> utilisateurService.modifier(42L, modification("marie@mail.be")))
+                .isInstanceOf(AdresseInvalideException.class);
+
+        verify(utilisateurRepository, never()).save(any(Utilisateur.class));
+    }
+
+    // Un compte créé avant la vérification des rues peut toujours changer
+    // son nom sans retoucher son adresse
+    @Test
+    void neReverifiePasLaRueSiLAdresseNeChangePas() {
+        Utilisateur compte = compteEnBase(42L, "yassine@mail.be");
+        when(utilisateurRepository.findById(42L)).thenReturn(Optional.of(compte));
+        when(utilisateurRepository.findByEmail("yassine@mail.be")).thenReturn(Optional.of(compte));
+        when(utilisateurRepository.save(any(Utilisateur.class))).thenAnswer(i -> i.getArgument(0));
+
+        utilisateurService.modifier(42L, new ModificationProfilRequete("yassine@mail.be", "Vitullo",
+                "Yass", " 12 rue des Tests ", "1000", "Bruxelles", "BE"));
+
+        verify(adresseService, never()).verifierRue(any(), any());
     }
 }

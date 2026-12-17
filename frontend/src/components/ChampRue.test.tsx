@@ -12,10 +12,17 @@ const RUES = [
   { nom: 'Rue Saint-Léonard', codePostal: '4000', ville: 'Liège' },
 ]
 
+// Faux GET /api/rues/existe : seules ces rues existent
+const EXISTANTES = ['Rue Saint-Gilles|4000', 'Rue Haute|4000']
+
 function fauxBack(statut = 200) {
   const faux = vi.fn(async (url: string) => {
     if (statut !== 200) return new Response('{}', { status: statut })
     const parametres = new URL(url, 'http://test').searchParams
+    if (url.startsWith('/api/rues/existe')) {
+      const cle = `${parametres.get('adresse')}|${parametres.get('codePostal')}`
+      return new Response(JSON.stringify({ existe: EXISTANTES.includes(cle) }), { status: 200 })
+    }
     const debut = (parametres.get('q') ?? '').toLowerCase()
     const code = parametres.get('codePostal') ?? ''
     const rues = RUES.filter(
@@ -28,8 +35,8 @@ function fauxBack(statut = 200) {
 }
 
 // Le formulaire parent garde la valeur, comme Livraison
-function Formulaire({ codePostal = '4000' }) {
-  const [adresse, setAdresse] = useState('')
+function Formulaire({ codePostal = '4000', initiale = '' }) {
+  const [adresse, setAdresse] = useState(initiale)
   return (
     <form className="formulaire" aria-label="Livraison">
       <ChampRue adresse={adresse} codePostal={codePostal} onAdresse={setAdresse} />
@@ -64,7 +71,9 @@ describe('ChampRue', () => {
     )
     // Le numéro reste dans le champ, mais ne part pas au back
     expect(screen.getByTestId('adresse')).toHaveTextContent('Rue Saint 12')
-    const urls = faux.mock.calls.map((appel) => appel[0])
+    const urls = faux.mock.calls
+      .map((appel) => appel[0])
+      .filter((u) => !u.startsWith('/api/rues/existe'))
     const recherches = urls.map((u) => new URL(u, 'http://test').searchParams.get('q'))
     expect(recherches.every((q) => !/\d/.test(q ?? ''))).toBe(true)
     expect(urls.at(-1)).toBe('/api/rues?q=Rue%20Saint&codePostal=4000')
@@ -105,7 +114,7 @@ describe('ChampRue', () => {
     expect(faux.mock.calls[0][0]).toBe('/api/rues?q=Rue%20Saint&codePostal=4000')
   })
 
-  it('avertit sans bloquer quand la rue est introuvable, une fois le champ quitté', async () => {
+  it('affiche une erreur quand la rue n’existe pas, une fois le champ quitté', async () => {
     const faux = fauxBack()
     const user = userEvent.setup()
     render(<Formulaire />)
@@ -113,16 +122,46 @@ describe('ChampRue', () => {
     await user.type(screen.getByLabelText('Adresse'), 'Rue Imaginaire 3')
     await waitFor(() => expect(faux).toHaveBeenCalled())
     // Pendant la frappe : rien
-    expect(screen.queryByText(/Nous ne trouvons pas cette rue/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Cette rue n’existe pas/)).not.toBeInTheDocument()
 
     await user.click(screen.getByLabelText('Autre champ'))
-    const avertissement = await screen.findByText(
-      /Nous ne trouvons pas cette rue dans le code postal 4000/,
+    const erreur = await screen.findByRole('alert')
+    expect(erreur).toHaveTextContent('Cette rue n’existe pas dans le code postal 4000')
+    const champ = screen.getByLabelText('Adresse')
+    expect(champ).toHaveAttribute('aria-invalid', 'true')
+    expect(champ).toHaveAttribute('aria-describedby', erreur.id)
+    // Sans le numéro de maison
+    expect(faux).toHaveBeenCalledWith(
+      '/api/rues/existe?adresse=Rue%20Imaginaire&codePostal=4000',
+      expect.anything(),
     )
-    expect(avertissement).toHaveTextContent('vous pouvez quand même continuer')
-    expect(screen.getByLabelText('Adresse')).toHaveAttribute('aria-describedby', avertissement.id)
-    // Ce n'est pas une erreur : le champ reste valide
-    expect(screen.getByLabelText('Adresse')).not.toHaveAttribute('aria-invalid')
+
+    // Corrigée : l'erreur disparaît
+    await user.clear(champ)
+    await user.type(champ, 'Rue Haute 3')
+    await user.click(screen.getByLabelText('Autre champ'))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(champ).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('vérifie aussi une adresse pré-remplie', async () => {
+    fauxBack()
+    render(<Formulaire initiale="rue mbayo 123" codePostal="4000" />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cette rue n’existe pas')
+  })
+
+  it('accepte une rue qui existe', async () => {
+    const faux = fauxBack()
+    render(<Formulaire initiale="Rue Saint-Gilles 12" />)
+
+    await waitFor(() =>
+      expect(faux).toHaveBeenCalledWith(
+        '/api/rues/existe?adresse=Rue%20Saint-Gilles&codePostal=4000',
+        expect.anything(),
+      ),
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('reste un champ normal si le service de rues est en panne', async () => {
@@ -135,18 +174,18 @@ describe('ChampRue', () => {
     await user.click(screen.getByLabelText('Autre champ'))
 
     expect(suggestions(container)).toEqual([])
-    expect(screen.queryByText(/Nous ne trouvons pas cette rue/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByTestId('adresse')).toHaveTextContent('Rue Saint-Gilles 12')
   })
 
-  it('n’a pas de problème d’accessibilité, avertissement affiché', async () => {
+  it('n’a pas de problème d’accessibilité, erreur affichée', async () => {
     fauxBack()
     const user = userEvent.setup()
     const { container } = render(<Formulaire />)
 
     await user.type(screen.getByLabelText('Adresse'), 'Rue Imaginaire')
     await user.click(screen.getByLabelText('Autre champ'))
-    await screen.findByText(/Nous ne trouvons pas cette rue/)
+    await screen.findByRole('alert')
 
     expect(await problemesAccessibilite(container)).toEqual([])
   })

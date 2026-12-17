@@ -8,11 +8,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.text.Normalizer;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 // Suggestions de rues pendant la saisie de l'adresse.
 //
@@ -21,10 +26,12 @@ import java.util.Set;
 // nom de rue et le code postal partent chez Photon : jamais le numéro de
 // maison, ni le nom ou l'email du client.
 //
-// Ce n'est qu'une aide : une rue absente d'OpenStreetMap (toute neuve,
-// mal orthographiée dans les données) ne bloque pas la commande. Si
-// Photon est lent ou en panne, on lève RechercheRueIndisponibleException
-// et le formulaire s'en passe.
+// Deux usages :
+// - suggestions() pendant la frappe ;
+// - existe() pour refuser une rue inventée (voir AdresseService).
+// Si Photon est lent ou en panne, on lève RechercheRueIndisponibleException :
+// le formulaire se passe alors des suggestions, et la rue n'est pas
+// refusée (on ne bloque personne à cause d'une panne chez Photon).
 @Service
 public class RueService {
 
@@ -67,21 +74,7 @@ public class RueService {
         // de ce code en premier.
         String recherche = codeComplet ? debut + " " + code : debut;
 
-        ReponsePhoton reponse;
-        try {
-            reponse = client.get()
-                    .uri(uri -> uri.path("/api/")
-                            .queryParam("q", recherche)
-                            .queryParam("layer", "street")
-                            .queryParam("countrycode", "BE")
-                            .queryParam("lang", "fr")
-                            .queryParam("limit", RESULTATS_DEMANDES)
-                            .build())
-                    .retrieve()
-                    .body(ReponsePhoton.class);
-        } catch (RestClientException e) {
-            throw new RechercheRueIndisponibleException(e);
-        }
+        ReponsePhoton reponse = rechercher(recherche, "fr");
         if (reponse == null || reponse.features() == null) {
             return List.of();
         }
@@ -101,6 +94,91 @@ public class RueService {
             }
         }
         return List.copyOf(rues);
+    }
+
+    // La rue tapée existe-t-elle dans ce code postal ?
+    //
+    // On compare des noms « normalisés » (voir cle) : la casse, les accents,
+    // les tirets et les abréviations courantes (av., bd, st…) ne comptent
+    // pas. On demande les noms dans la langue locale : à Bruxelles, Photon
+    // renvoie alors « Rue Neuve - Nieuwstraat », et les deux langues sont
+    // acceptées.
+    // Lève RechercheRueIndisponibleException si Photon ne répond pas.
+    public boolean existe(String adresse, String codePostal) {
+        String rue = nettoyer(adresse);
+        String code = codePostal == null ? "" : codePostal.trim();
+        if (rue.length() < LETTRES_MIN || rue.length() > LONGUEUR_MAX || !code.matches("\\d{4}")) {
+            return false;
+        }
+        String cherchee = cle(rue);
+        ReponsePhoton reponse = rechercher(rue + " " + code, "default");
+        if (reponse == null || reponse.features() == null) {
+            return false;
+        }
+        for (Lieu lieu : reponse.features()) {
+            Proprietes p = lieu.properties();
+            if (p == null || p.name() == null || !code.equals(p.postcode())) {
+                continue;
+            }
+            for (String variante : variantes(p.name())) {
+                if (cle(variante).equals(cherchee)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private ReponsePhoton rechercher(String recherche, String langue) {
+        try {
+            return client.get()
+                    .uri(uri -> uri.path("/api/")
+                            .queryParam("q", recherche)
+                            .queryParam("layer", "street")
+                            .queryParam("countrycode", "BE")
+                            .queryParam("lang", langue)
+                            .queryParam("limit", RESULTATS_DEMANDES)
+                            .build())
+                    .retrieve()
+                    .body(ReponsePhoton.class);
+        } catch (RestClientException e) {
+            throw new RechercheRueIndisponibleException(e);
+        }
+    }
+
+    // « Rue Neuve - Nieuwstraat » -> le nom complet et chaque langue. Le
+    // tiret entouré d'espaces sépare les langues ; celui de « Saint-Gilles »
+    // n'en a pas.
+    static List<String> variantes(String nom) {
+        List<String> noms = new java.util.ArrayList<>();
+        noms.add(nom);
+        noms.addAll(Arrays.asList(nom.split("\\s+-\\s+")));
+        return noms;
+    }
+
+    // Abréviations courantes des adresses belges -> mot complet
+    private static final Map<String, String> ABREVIATIONS = Map.ofEntries(
+            Map.entry("av", "avenue"), Map.entry("ave", "avenue"),
+            Map.entry("bd", "boulevard"), Map.entry("bld", "boulevard"),
+            Map.entry("blvd", "boulevard"), Map.entry("boul", "boulevard"),
+            Map.entry("ch", "chaussee"), Map.entry("chee", "chaussee"),
+            Map.entry("pl", "place"), Map.entry("sq", "square"),
+            Map.entry("st", "saint"), Map.entry("ste", "sainte"));
+
+    // Mots de la boîte aux lettres (« 12 bte 3 ») : pas dans le nom de rue
+    private static final Set<String> BOITE = Set.of("bte", "boite", "bus", "bt");
+
+    // Forme comparable d'un nom de rue : « Av. Saint-Gilles » et
+    // « avenue st gilles » donnent tous deux « avenue saint gilles ». Les
+    // chiffres sont retirés des deux côtés (« Rue du 11 Novembre »), comme
+    // le numéro de maison dans ce que le client a tapé.
+    static String cle(String nom) {
+        String sansAccents = Normalizer.normalize(nettoyer(nom), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return Arrays.stream(sansAccents.toLowerCase(Locale.ROOT).split("[^a-z]+"))
+                .filter(mot -> !mot.isEmpty() && !BOITE.contains(mot))
+                .map(mot -> ABREVIATIONS.getOrDefault(mot, mot))
+                .collect(Collectors.joining(" "));
     }
 
     // On retire les chiffres (le numéro de maison) et les espaces en trop :

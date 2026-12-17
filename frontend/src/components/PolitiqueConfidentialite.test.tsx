@@ -25,14 +25,16 @@ describe('PolitiqueConfidentialite', () => {
     expect(container).not.toHaveTextContent(/chiffrée/)
   })
 
-  // Suggestions de rues : seul le début du nom de rue part chez Photon
+  // Suggestions et vérification des rues : seuls le nom de rue et le code
+  // postal partent chez Photon
   it('explique ce qui est envoyé pour les suggestions de rues', () => {
     const { container } = render(
       <PolitiqueConfidentialite onAccueil={vi.fn()} onCookies={vi.fn()} />,
     )
 
     expect(screen.getByRole('heading', { name: 'Les suggestions de rues' })).toBeInTheDocument()
-    expect(container).toHaveTextContent(/uniquement le début du nom de la rue et le code postal/)
+    expect(container).toHaveTextContent(/uniquement le nom de la rue et le code postal/)
+    expect(container).toHaveTextContent(/Une rue qui n'existe pas dans le code postal indiqué est refusée/)
     expect(container).toHaveTextContent(/Votre numéro de maison, votre nom/)
     expect(container).not.toHaveTextContent(/Le seul service extérieur/)
   })

@@ -13,11 +13,18 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 // GET /api/rues?q=saint gi&codePostal=4000
 //   -> [{"nom": "Rue Saint-Gilles", "codePostal": "4000", "ville": "Liège"}]
 //
-// Le champ « Adresse » l'appelle pendant la frappe pour proposer des rues.
+// GET /api/rues/existe?adresse=rue neuve 12&codePostal=1000
+//   -> {"existe": true}
+//
+// Le champ « Adresse » appelle la première pendant la frappe pour proposer
+// des rues, et la seconde quand on quitte le champ, pour afficher tout de
+// suite l'erreur « rue introuvable » (le back la refuse de toute façon à
+// l'envoi du formulaire).
 // Public, comme /api/localites : un nom de rue n'a rien de personnel.
 // Moins de 3 lettres : liste vide, sans appeler Photon.
 // Photon indisponible : 502 (voir GestionnaireErreurs).
@@ -51,5 +58,17 @@ public class RueController {
         }
         limiteur.compter(ip);
         return rueService.suggestions(q, codePostal);
+    }
+
+    @GetMapping("/api/rues/existe")
+    public Map<String, Boolean> existe(@RequestParam(defaultValue = "") String adresse,
+                                       @RequestParam(defaultValue = "") String codePostal,
+                                       HttpServletRequest requete) {
+        String ip = requete.getRemoteAddr();
+        if (limiteur.depasse(ip)) {
+            throw new TropDEssaisException(TROP_D_APPELS, limiteur.duree());
+        }
+        limiteur.compter(ip);
+        return Map.of("existe", rueService.existe(adresse, codePostal));
     }
 }

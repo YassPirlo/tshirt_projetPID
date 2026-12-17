@@ -141,4 +141,95 @@ class RueServiceTest {
         assertThatThrownBy(() -> service.suggestions("rue du pont", "4000"))
                 .isInstanceOf(RechercheRueIndisponibleException.class);
     }
+
+    // ---------- existe() : refuser une rue inventée ----------
+
+    @Test
+    void reconnaitUneRueMemeEcriteAutrement() {
+        // Ce que Photon renvoie avec lang=default à Liège
+        String liege = reponse(lieu("Rue Saint-Gilles", "4000", "Liège"));
+        for (String saisie : List.of("Rue Saint-Gilles 12", "rue saint gilles", "RUE ST-GILLES 3 bte 2")) {
+            photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                    .andExpect(queryParam("lang", "default"))
+                    .andRespond(withSuccess(liege, MediaType.APPLICATION_JSON));
+        }
+
+        assertThat(service.existe("Rue Saint-Gilles 12", "4000")).isTrue();
+        assertThat(service.existe("rue saint gilles", "4000")).isTrue();
+        assertThat(service.existe("RUE ST-GILLES 3 bte 2", "4000")).isTrue();
+        photon.verify();
+    }
+
+    // Bruxelles : Photon renvoie « Rue Neuve - Nieuwstraat », les deux
+    // langues sont acceptées
+    @Test
+    void accepteLesDeuxLanguesABruxelles() {
+        String bruxelles = reponse(lieu("Rue Neuve - Nieuwstraat", "1000", "Bruxelles"));
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withSuccess(bruxelles, MediaType.APPLICATION_JSON));
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withSuccess(bruxelles, MediaType.APPLICATION_JSON));
+
+        assertThat(service.existe("Nieuwstraat 5", "1000")).isTrue();
+        assertThat(service.existe("rue neuve 5", "1000")).isTrue();
+    }
+
+    @Test
+    void reconnaitLesAbreviations() {
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withSuccess(reponse(lieu("Avenue Louise - Louizalaan", "1050", "Ixelles")),
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(service.existe("av. Louise 54", "1050")).isTrue();
+    }
+
+    // Photon renvoie toujours des rues « proches » : il faut le même nom
+    @Test
+    void refuseUneRueInventee() {
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andExpect(queryParam("q", "rue%20mbayo%201070"))
+                .andRespond(withSuccess(reponse(
+                        lieu("Rue Van Soust - Van Souststraat", "1070", "Anderlecht"),
+                        lieu("Rue de Dilbeek - Dilbeekse Straat", "1070", "Anderlecht")),
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(service.existe("rue mbayo 123", "1070")).isFalse();
+        photon.verify();
+    }
+
+    // La rue existe, mais pas dans ce code postal
+    @Test
+    void refuseUneRueDUnAutreCodePostal() {
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withSuccess(reponse(lieu("Rue Saint-Gilles", "4000", "Liège")),
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(service.existe("Rue Saint-Gilles 12", "5000")).isFalse();
+    }
+
+    @Test
+    void sansNomDeRueNAppellePasPhoton() {
+        photon.expect(never(), requestTo(startsWith("http://photon.test/api/")));
+
+        assertThat(service.existe("12", "4000")).isFalse();
+        assertThat(service.existe("rue haute", "40")).isFalse();
+        photon.verify();
+    }
+
+    @Test
+    void existeLeveUneExceptionDedieeSiPhotonEstEnPanne() {
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> service.existe("rue haute", "4000"))
+                .isInstanceOf(RechercheRueIndisponibleException.class);
+    }
+
+    @Test
+    void cleRendLesNomsComparables() {
+        assertThat(RueService.cle("Av. Saint-Gilles")).isEqualTo("avenue saint gilles");
+        assertThat(RueService.cle("Chée de Louvain")).isEqualTo("chaussee de louvain");
+        assertThat(RueService.cle("Rue du 11 Novembre")).isEqualTo(RueService.cle("rue du 11 novembre 4"));
+        assertThat(RueService.cle("Boulevard d’Avroy")).isEqualTo("boulevard d avroy");
+    }
 }
