@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 // Suggestions de rues pendant la saisie de l'adresse.
@@ -29,9 +30,16 @@ import java.util.stream.Collectors;
 // Deux usages :
 // - suggestions() pendant la frappe ;
 // - existe() pour refuser une rue inventée (voir AdresseService).
-// Si Photon est lent ou en panne, on lève RechercheRueIndisponibleException :
-// le formulaire se passe alors des suggestions, et la rue n'est pas
-// refusée (on ne bloque personne à cause d'une panne chez Photon).
+// Si Photon est lent ou en panne :
+// - les suggestions lèvent RechercheRueIndisponibleException, et le
+//   formulaire s'en passe ;
+// - existe() demande à Nominatim, l'autre service de recherche
+//   d'OpenStreetMap. Ses règles d'usage interdisent l'autocomplétion et
+//   demandent au plus 1 requête par seconde : il ne sert donc qu'à cette
+//   vérification, une fois par champ quitté ou formulaire envoyé, avec un
+//   cache des réponses. Si lui aussi est en panne, existe() lève
+//   RechercheRueIndisponibleException et la rue n'est pas refusée (on ne
+//   bloque personne à cause d'une panne).
 @Service
 public class RueService {
 
@@ -45,18 +53,35 @@ public class RueService {
     // Au-delà, ce n'est plus un nom de rue : on n'appelle pas Photon
     static final int LONGUEUR_MAX = 100;
 
+    // Règles d'usage de Nominatim : 1 requête par seconde au plus
+    static final Duration INTERVALLE_NOMINATIM = Duration.ofSeconds(1);
+    // Réponses de existe() gardées en mémoire, pour ne pas redemander la
+    // même rue ; au-delà, on vide tout (simple, et largement suffisant ici)
+    static final int CACHE_MAX = 2000;
+
+    // Les règles d'usage de Photon et de Nominatim demandent un User-Agent
+    // qui identifie l'application.
+    private static final String USER_AGENT = "TshirtShop-FACE/1.0 (projet scolaire)";
+
     private final RestClient client;
+    private final RestClient nominatim;
+    private final long intervalleNominatim;
+    private long dernierAppelNominatim;
+    private final Map<String, Boolean> reponses = new ConcurrentHashMap<>();
 
     @Autowired
-    public RueService(@Value("${photon.url:https://photon.komoot.io}") String urlPhoton) {
-        this(RestClient.builder().baseUrl(urlPhoton).requestFactory(fabriqueAvecDelai()));
+    public RueService(@Value("${photon.url:https://photon.komoot.io}") String urlPhoton,
+                      @Value("${nominatim.url:https://nominatim.openstreetmap.org}") String urlNominatim) {
+        this(RestClient.builder().baseUrl(urlPhoton).requestFactory(fabriqueAvecDelai(DELAI_PHOTON)),
+                RestClient.builder().baseUrl(urlNominatim).requestFactory(fabriqueAvecDelai(DELAI_NOMINATIM)),
+                INTERVALLE_NOMINATIM);
     }
 
-    // Pour les tests : on y branche un faux serveur Photon
-    RueService(RestClient.Builder builder) {
-        // Les règles d'usage de Photon demandent un User-Agent qui
-        // identifie l'application.
-        this.client = builder.defaultHeader("User-Agent", "TshirtShop-FACE/1.0 (projet scolaire)").build();
+    // Pour les tests : on y branche de faux serveurs Photon et Nominatim
+    RueService(RestClient.Builder photon, RestClient.Builder nominatim, Duration intervalleNominatim) {
+        this.client = photon.defaultHeader("User-Agent", USER_AGENT).build();
+        this.nominatim = nominatim.defaultHeader("User-Agent", USER_AGENT).build();
+        this.intervalleNominatim = intervalleNominatim.toNanos();
     }
 
     // Rues de Belgique dont le nom commence par ce qui est tapé. Avec un
@@ -111,19 +136,96 @@ public class RueService {
             return false;
         }
         String cherchee = cle(rue);
+        String cleCache = cherchee + "|" + code;
+        Boolean connue = reponses.get(cleCache);
+        if (connue != null) {
+            return connue;
+        }
+        boolean existe;
+        try {
+            existe = existeSelonPhoton(rue, code, cherchee);
+        } catch (RechercheRueIndisponibleException photonEnPanne) {
+            existe = existeSelonNominatim(rue, code, cherchee);
+        }
+        if (reponses.size() >= CACHE_MAX) {
+            reponses.clear();
+        }
+        reponses.put(cleCache, existe);
+        return existe;
+    }
+
+    private boolean existeSelonPhoton(String rue, String code, String cherchee) {
         ReponsePhoton reponse = rechercher(rue + " " + code, "default");
         if (reponse == null || reponse.features() == null) {
             return false;
         }
         for (Lieu lieu : reponse.features()) {
             Proprietes p = lieu.properties();
-            if (p == null || p.name() == null || !code.equals(p.postcode())) {
+            if (p != null && code.equals(p.postcode()) && memeRue(p.name(), cherchee)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Recherche « structurée » de Nominatim : la rue et le code postal à
+    // part. Elle renvoie les tronçons de cette rue dans ce code postal, ou
+    // rien. Nominatim donne aussi « Rue Neuve - Nieuwstraat » à Bruxelles.
+    private boolean existeSelonNominatim(String rue, String code, String cherchee) {
+        LieuNominatim[] lieux;
+        try {
+            patienterPourNominatim();
+            lieux = nominatim.get()
+                    .uri(uri -> uri.path("/search")
+                            .queryParam("street", rue)
+                            .queryParam("postalcode", code)
+                            .queryParam("countrycodes", "be")
+                            .queryParam("format", "jsonv2")
+                            .queryParam("addressdetails", 1)
+                            .queryParam("limit", 10)
+                            .build())
+                    .retrieve()
+                    .body(LieuNominatim[].class);
+        } catch (RestClientException e) {
+            throw new RechercheRueIndisponibleException(e);
+        }
+        if (lieux == null) {
+            return false;
+        }
+        for (LieuNominatim lieu : lieux) {
+            AdresseNominatim a = lieu.address();
+            if (a == null) {
                 continue;
             }
-            for (String variante : variantes(p.name())) {
-                if (cle(variante).equals(cherchee)) {
-                    return true;
-                }
+            boolean bonCode = a.postcode() == null || code.equals(a.postcode());
+            if (bonCode && (memeRue(a.road(), cherchee) || memeRue(lieu.name(), cherchee))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Au plus 1 appel par seconde à Nominatim (règles d'usage) : on attend
+    // le temps qu'il faut. Une attente d'1 s au pire, rare en pratique.
+    private synchronized void patienterPourNominatim() {
+        long attente = dernierAppelNominatim + intervalleNominatim - System.nanoTime();
+        if (dernierAppelNominatim != 0 && attente > 0) {
+            try {
+                Thread.sleep(Duration.ofNanos(attente));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        dernierAppelNominatim = System.nanoTime();
+    }
+
+    private static boolean memeRue(String nom, String cherchee) {
+        if (nom == null) {
+            return false;
+        }
+        for (String variante : variantes(nom)) {
+            if (cle(variante).equals(cherchee)) {
+                return true;
             }
         }
         return false;
@@ -193,11 +295,16 @@ public class RueService {
                 .trim();
     }
 
-    // Photon ne doit pas faire attendre le formulaire
-    private static SimpleClientHttpRequestFactory fabriqueAvecDelai() {
+    // Photon répond pendant la frappe : il ne doit pas faire attendre
+    static final Duration DELAI_PHOTON = Duration.ofSeconds(3);
+    // Nominatim ne sert qu'au champ quitté ou au formulaire envoyé, et met
+    // parfois plus de 3 s à dire qu'une rue n'existe pas
+    static final Duration DELAI_NOMINATIM = Duration.ofSeconds(6);
+
+    private static SimpleClientHttpRequestFactory fabriqueAvecDelai(Duration lecture) {
         SimpleClientHttpRequestFactory fabrique = new SimpleClientHttpRequestFactory();
         fabrique.setConnectTimeout(Duration.ofSeconds(2));
-        fabrique.setReadTimeout(Duration.ofSeconds(3));
+        fabrique.setReadTimeout(lecture);
         return fabrique;
     }
 
@@ -213,4 +320,11 @@ public class RueService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Proprietes(String name, String postcode, String city) {}
+
+    // Ce qu'on lit d'une réponse de Nominatim (format jsonv2)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record LieuNominatim(String name, AdresseNominatim address) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record AdresseNominatim(String road, String postcode) {}
 }

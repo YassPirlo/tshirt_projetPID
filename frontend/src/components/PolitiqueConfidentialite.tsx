@@ -38,9 +38,9 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
         <strong>Si vous naviguez sans compte, aucune donnée personnelle.</strong>{' '}
         Le site n'utilise aucun cookie publicitaire. La police de caractères
         et les images sont hébergées avec le site. Deux services extérieurs
-        sont utilisés : Photon, pour proposer des noms de rues pendant que
-        vous tapez votre adresse, et Stripe, uniquement sur la page Paiement
-        (voir plus bas).
+        sont utilisés : Photon et, s'il est en panne, Nominatim, pour proposer
+        et vérifier les noms de rues de votre adresse, et Stripe, uniquement
+        sur la page Paiement (voir plus bas).
       </p>
       <p>
         <strong>Si vous créez un compte</strong>, nous enregistrons votre
@@ -117,10 +117,16 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
         pas Photon, c'est le serveur de FACE qui le fait.
       </p>
       <p>
+        Si Photon est en panne, la vérification de la rue (pas les
+        suggestions) passe par <strong>Nominatim</strong>, le service de
+        recherche d'OpenStreetMap géré par la Fondation OpenStreetMap, avec
+        exactement les mêmes données : le nom de la rue et le code postal.
+      </p>
+      <p>
         Une rue qui n'existe pas dans le code postal indiqué est refusée :
-        corrigez l'orthographe ou choisissez-la dans les suggestions. Si
-        Photon ne répond pas, la rue n'est pas vérifiée et vous pouvez valider
-        votre adresse.
+        corrigez l'orthographe ou choisissez-la dans les suggestions. Si aucun
+        de ces deux services ne répond, la rue n'est pas vérifiée et vous
+        pouvez valider votre adresse.
       </p>
 
       <h2>Le paiement</h2>

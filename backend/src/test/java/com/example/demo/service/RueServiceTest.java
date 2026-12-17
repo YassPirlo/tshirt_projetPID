@@ -26,13 +26,17 @@ import static org.hamcrest.Matchers.startsWith;
 class RueServiceTest {
 
     private MockRestServiceServer photon;
+    private MockRestServiceServer nominatim;
     private RueService service;
 
     @BeforeEach
     void preparer() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://photon.test");
         photon = MockRestServiceServer.bindTo(builder).build();
-        service = new RueService(builder);
+        RestClient.Builder builderNominatim = RestClient.builder().baseUrl("http://nominatim.test");
+        nominatim = MockRestServiceServer.bindTo(builderNominatim).build();
+        // Sans attente entre deux appels à Nominatim : les tests restent rapides
+        service = new RueService(builder, builderNominatim, java.time.Duration.ZERO);
     }
 
     private static String lieu(String nom, String codePostal, String ville) {
@@ -148,11 +152,11 @@ class RueServiceTest {
     void reconnaitUneRueMemeEcriteAutrement() {
         // Ce que Photon renvoie avec lang=default à Liège
         String liege = reponse(lieu("Rue Saint-Gilles", "4000", "Liège"));
-        for (String saisie : List.of("Rue Saint-Gilles 12", "rue saint gilles", "RUE ST-GILLES 3 bte 2")) {
-            photon.expect(requestTo(startsWith("http://photon.test/api/")))
-                    .andExpect(queryParam("lang", "default"))
-                    .andRespond(withSuccess(liege, MediaType.APPLICATION_JSON));
-        }
+        // Un seul appel : les trois écritures donnent la même rue, et la
+        // réponse est gardée en mémoire
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andExpect(queryParam("lang", "default"))
+                .andRespond(withSuccess(liege, MediaType.APPLICATION_JSON));
 
         assertThat(service.existe("Rue Saint-Gilles 12", "4000")).isTrue();
         assertThat(service.existe("rue saint gilles", "4000")).isTrue();
@@ -216,13 +220,64 @@ class RueServiceTest {
         photon.verify();
     }
 
+    // ---------- Secours : Nominatim quand Photon est en panne ----------
+
+    private static String nominatimLieu(String route, String codePostal) {
+        return """
+                {"name":"%s","addresstype":"road","address":{"road":"%s","postcode":"%s","country_code":"be"}}"""
+                .formatted(route, route, codePostal);
+    }
+
     @Test
-    void existeLeveUneExceptionDedieeSiPhotonEstEnPanne() {
+    void demandeANominatimSiPhotonEstEnPanne() {
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        nominatim.expect(requestTo(startsWith("http://nominatim.test/search")))
+                .andExpect(queryParam("street", "Nieuwstraat"))
+                .andExpect(queryParam("postalcode", "1000"))
+                .andExpect(queryParam("countrycodes", "be"))
+                .andExpect(header("User-Agent", startsWith("TshirtShop-FACE")))
+                .andRespond(withSuccess("[" + nominatimLieu("Rue Neuve - Nieuwstraat", "1000") + "]",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(service.existe("Nieuwstraat 12", "1000")).isTrue();
+        nominatim.verify();
+    }
+
+    @Test
+    void nominatimRefuseAussiUneRueInventee() {
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        nominatim.expect(requestTo(startsWith("http://nominatim.test/search")))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(service.existe("rue du bonbon 4", "1070")).isFalse();
+    }
+
+    // Photon et Nominatim en panne : la rue n'est pas jugée (AdresseService
+    // laisse alors passer)
+    @Test
+    void existeLeveUneExceptionDedieeSiLesDeuxServicesSontEnPanne() {
         photon.expect(requestTo(startsWith("http://photon.test/api/")))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        nominatim.expect(requestTo(startsWith("http://nominatim.test/search")))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
         assertThatThrownBy(() -> service.existe("rue haute", "4000"))
                 .isInstanceOf(RechercheRueIndisponibleException.class);
+    }
+
+    // Les suggestions ne passent jamais par Nominatim (ses règles
+    // interdisent l'autocomplétion)
+    @Test
+    void lesSuggestionsNAppellentPasNominatim() {
+        photon.expect(requestTo(startsWith("http://photon.test/api/")))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        nominatim.expect(never(), requestTo(startsWith("http://nominatim.test/")));
+
+        assertThatThrownBy(() -> service.suggestions("rue du pont", "4000"))
+                .isInstanceOf(RechercheRueIndisponibleException.class);
+        nominatim.verify();
     }
 
     @Test

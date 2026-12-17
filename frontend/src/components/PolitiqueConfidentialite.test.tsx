@@ -35,6 +35,8 @@ describe('PolitiqueConfidentialite', () => {
     expect(screen.getByRole('heading', { name: 'Les suggestions de rues' })).toBeInTheDocument()
     expect(container).toHaveTextContent(/uniquement le nom de la rue et le code postal/)
     expect(container).toHaveTextContent(/Une rue qui n'existe pas dans le code postal indiqué est refusée/)
+    // Le service de secours est nommé, avec ce qu'il reçoit
+    expect(container).toHaveTextContent(/passe par Nominatim/)
     expect(container).toHaveTextContent(/Votre numéro de maison, votre nom/)
     expect(container).not.toHaveTextContent(/Le seul service extérieur/)
   })
