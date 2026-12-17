@@ -57,6 +57,7 @@ public class CommandeService {
         Transporteur transporteur = transporteur(requete.transporteur());
         AdresseLivraison adresse = requete.adresseLivraison();
         adresseService.verifier(adresse.pays(), adresse.codePostal(), adresse.ville());
+        adresseService.verifierRue(adresse.adresse(), adresse.codePostal());
 
         Commande commande = new Commande(idUtilisateur,
                 adresse.prenom().trim(), adresse.nom().trim(), adresse.email().trim(),

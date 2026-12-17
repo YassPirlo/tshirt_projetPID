@@ -155,6 +155,18 @@ export const getRues = (debut: string, codePostal: string, signal?: AbortSignal)
     signal,
   )
 
+// La rue existe-t-elle dans ce code postal ? (OpenStreetMap, via Photon
+// côté back). Le back refuse de toute façon une rue inconnue à l'envoi du
+// formulaire : ceci sert à le dire dès qu'on quitte le champ. Lève une
+// ErreurHttp 502 si le service est indisponible.
+export const verifierRue = async (rue: string, codePostal: string, signal?: AbortSignal) => {
+  const reponse = await lireJson<{ existe: boolean }>(
+    `/api/rues/existe?adresse=${encodeURIComponent(rue)}&codePostal=${encodeURIComponent(codePostal)}`,
+    signal,
+  )
+  return reponse.existe
+}
+
 // US6 : le compte actuellement connecté, d'après le cookie de session.
 // Lève une ErreurHttp 401 si personne n'est connecté : c'est ce que
 // ContexteAuth utilise au démarrage pour savoir s'il reste une session.

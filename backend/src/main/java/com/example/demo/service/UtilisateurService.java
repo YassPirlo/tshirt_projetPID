@@ -40,6 +40,7 @@ public class UtilisateurService {
     public Utilisateur inscrire(InscriptionRequete requete) {
         String email = normaliserEmail(requete.email());
         adresseService.verifier(requete.pays(), requete.codePostal(), requete.ville());
+        adresseService.verifierRue(requete.adresse(), requete.codePostal());
 
         // Vérification applicative, pour pouvoir répondre un message clair.
         // La contrainte UNIQUE en base reste le garde-fou final si deux
@@ -128,6 +129,13 @@ public class UtilisateurService {
                 });
 
         Utilisateur utilisateur = compte.get();
+        // La rue n'est revérifiée que si l'adresse change : un compte créé
+        // avant cette vérification peut toujours modifier son nom.
+        boolean nouvelleAdresse = !requete.adresse().trim().equals(utilisateur.getAdresse())
+                || !requete.codePostal().trim().equals(utilisateur.getCodePostal());
+        if (nouvelleAdresse) {
+            adresseService.verifierRue(requete.adresse(), requete.codePostal());
+        }
         utilisateur.setEmail(email);
         utilisateur.setNom(requete.nom().trim());
         utilisateur.setPrenom(requete.prenom().trim());

@@ -78,4 +78,26 @@ class RueControllerTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.message").value("Les suggestions de rues sont momentanément indisponibles"));
     }
+
+    @Test
+    void ditSiLaRueExiste() throws Exception {
+        when(rueService.existe("rue mbayo 123", "1070")).thenReturn(false);
+        when(rueService.existe("Rue Haute 12", "4000")).thenReturn(true);
+
+        mockMvc.perform(get("/api/rues/existe").param("adresse", "rue mbayo 123").param("codePostal", "1070"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.existe").value(false));
+        mockMvc.perform(get("/api/rues/existe").param("adresse", "Rue Haute 12").param("codePostal", "4000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.existe").value(true));
+    }
+
+    @Test
+    void existeRepond502SiPhotonEstEnPanne() throws Exception {
+        when(rueService.existe("Rue Haute 12", "4000"))
+                .thenThrow(new RechercheRueIndisponibleException(new RuntimeException("panne")));
+
+        mockMvc.perform(get("/api/rues/existe").param("adresse", "Rue Haute 12").param("codePostal", "4000"))
+                .andExpect(status().isBadGateway());
+    }
 }

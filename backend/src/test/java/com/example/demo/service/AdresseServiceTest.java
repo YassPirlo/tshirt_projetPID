@@ -25,11 +25,14 @@ class AdresseServiceTest {
     @Mock
     private LocaliteRepository localiteRepository;
 
+    @Mock
+    private RueService rueService;
+
     private AdresseService adresseService;
 
     @BeforeEach
     void preparer() {
-        adresseService = new AdresseService(localiteRepository);
+        adresseService = new AdresseService(localiteRepository, rueService, true);
     }
 
     private void codeExistant(String codePostal, String... noms) {
@@ -90,5 +93,43 @@ class AdresseServiceTest {
         assertThatThrownBy(() -> adresseService.verifier("FR", "75001", "Paris"))
                 .isInstanceOf(AdresseInvalideException.class)
                 .hasMessage("Seule la Belgique est disponible pour l'instant");
+    }
+
+    // ---------- La rue (OpenStreetMap, via RueService) ----------
+
+    @Test
+    void accepteUneRueQuiExiste() {
+        when(rueService.existe("Rue Haute 12", "4000")).thenReturn(true);
+
+        assertThatCode(() -> adresseService.verifierRue("Rue Haute 12", "4000"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void refuseUneRueInventee() {
+        when(rueService.existe("rue mbayo 123", "1070")).thenReturn(false);
+
+        assertThatThrownBy(() -> adresseService.verifierRue("rue mbayo 123", "1070"))
+                .isInstanceOf(AdresseInvalideException.class)
+                .hasMessage("Cette rue n'existe pas dans ce code postal. Choisissez-la dans les suggestions.");
+    }
+
+    // Photon en panne : on ne bloque personne
+    @Test
+    void laissePasserSiPhotonNeRepondPas() {
+        when(rueService.existe("Rue Haute 12", "4000"))
+                .thenThrow(new RechercheRueIndisponibleException(new RuntimeException("délai dépassé")));
+
+        assertThatCode(() -> adresseService.verifierRue("Rue Haute 12", "4000"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void nAppellePasPhotonSiLaVerificationEstDesactivee() {
+        AdresseService sansVerification = new AdresseService(localiteRepository, rueService, false);
+
+        assertThatCode(() -> sansVerification.verifierRue("rue mbayo", "1070"))
+                .doesNotThrowAnyException();
+        verify(rueService, never()).existe(anyString(), anyString());
     }
 }

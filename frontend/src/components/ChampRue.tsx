@@ -5,16 +5,17 @@
 // côté back). On n'envoie que le nom de la rue, sans le numéro de maison,
 // et seulement à partir de 3 lettres, après une courte pause dans la frappe.
 //
-// C'est une aide, pas un blocage : une rue introuvable donne un simple
-// avertissement quand on quitte le champ, et la commande reste possible
-// (une rue toute neuve peut manquer dans OpenStreetMap). Si le service est
-// en panne, le champ marche comme un champ texte normal.
+// Une rue qui n'existe pas dans ce code postal est une erreur : le back
+// refuse le formulaire. Le champ le dit dès qu'on le quitte (et dès
+// l'affichage si l'adresse est pré-remplie, comme sur la page Livraison),
+// via GET /api/rues/existe. Si le service est en panne, le champ marche
+// comme un champ texte normal et le back laisse passer.
 //
 // La liste utilise <datalist>, que les navigateurs et les lecteurs d'écran
 // gèrent eux-mêmes au clavier.
 
 import { useEffect, useId, useState } from 'react'
-import { getRues, type Rue } from '../api'
+import { getRues, verifierRue, type Rue } from '../api'
 import { DELAI_SUGGESTIONS, LETTRES_MIN, nomDeRue } from '../rue'
 
 type Props = {
@@ -24,12 +25,17 @@ type Props = {
 }
 
 type Resultat = { cle: string; rues: Rue[] | null }
+// existe null : le service n'a pas répondu, on ne dit rien
+type Verification = { cle: string; existe: boolean | null }
 
 function ChampRue({ adresse, codePostal, onAdresse }: Props) {
   const idListe = useId()
-  const idAide = useId()
+  const idErreur = useId()
   const [resultat, setResultat] = useState<Resultat | null>(null)
-  const [quitte, setQuitte] = useState(false)
+  const [verification, setVerification] = useState<Verification | null>(null)
+  // Vrai tant que le champ n'a pas le focus : au départ aussi, pour
+  // vérifier une adresse pré-remplie
+  const [quitte, setQuitte] = useState(true)
 
   const rue = nomDeRue(adresse)
   const code = /^\d{4}$/.test(codePostal.trim()) ? codePostal.trim() : ''
@@ -54,12 +60,24 @@ function ChampRue({ adresse, codePostal, onAdresse }: Props) {
     }
   }, [cle, rue, code, assezLong])
 
+  // Vérification quand le champ est quitté (pas pendant la frappe), avec
+  // un code postal complet : sinon c'est le champ Code postal qui se plaint
+  useEffect(() => {
+    if (!quitte || !assezLong || !code) return
+    const controleur = new AbortController()
+    verifierRue(rue, code, controleur.signal)
+      .then((existe) => setVerification({ cle, existe }))
+      .catch((e) => {
+        if (e instanceof DOMException && e.name === 'AbortError') return
+        setVerification({ cle, existe: null })
+      })
+    return () => controleur.abort()
+  }, [quitte, cle, rue, code, assezLong])
+
   // Le résultat ne vaut que pour la rue et le code affichés
   const rues = assezLong && resultat?.cle === cle ? resultat.rues : null
   const suggestions = rues ?? []
-  // Introuvable : la réponse est arrivée, sans aucune rue. On ne le dit
-  // qu'une fois le champ quitté, pour ne pas gêner pendant la frappe.
-  const avertir = quitte && rues !== null && rues.length === 0
+  const introuvable = quitte && verification?.cle === cle && verification.existe === false
 
   return (
     <>
@@ -76,7 +94,8 @@ function ChampRue({ adresse, codePostal, onAdresse }: Props) {
           onChange={(e) => onAdresse(e.target.value)}
           onFocus={() => setQuitte(false)}
           onBlur={() => setQuitte(true)}
-          aria-describedby={avertir ? idAide : undefined}
+          aria-invalid={introuvable || undefined}
+          aria-describedby={introuvable ? idErreur : undefined}
         />
       </label>
       <datalist id={idListe}>
@@ -86,10 +105,10 @@ function ChampRue({ adresse, codePostal, onAdresse }: Props) {
           </option>
         ))}
       </datalist>
-      {avertir && (
-        <p id={idAide} className="aide-champ" role="status">
-          Nous ne trouvons pas cette rue{code ? ` dans le code postal ${code}` : ''}. Vérifiez
-          l’orthographe : vous pouvez quand même continuer.
+      {introuvable && (
+        <p id={idErreur} className="message message--erreur" role="alert">
+          Cette rue n’existe pas dans le code postal {code}. Vérifiez l’orthographe ou
+          choisissez-la dans les suggestions.
         </p>
       )}
     </>

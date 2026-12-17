@@ -107,18 +107,20 @@ function PolitiqueConfidentialite({ onAccueil, onCookies }: Props) {
       <h2>Les suggestions de rues</h2>
       <p>
         Quand vous tapez votre adresse (inscription, profil ou livraison), le
-        site vous propose des noms de rues. Pour cela, le serveur de FACE
-        envoie à <strong>Photon</strong>, un service de recherche gratuit basé
-        sur les données OpenStreetMap et géré par la société komoot,{' '}
-        <strong>uniquement le début du nom de la rue et le code postal</strong>.
+        site vous propose des noms de rues et vérifie que la rue existe. Pour
+        cela, le serveur de FACE envoie à <strong>Photon</strong>, un service
+        de recherche gratuit basé sur les données OpenStreetMap et géré par la
+        société komoot,{' '}
+        <strong>uniquement le nom de la rue et le code postal</strong>.
         Votre numéro de maison, votre nom, votre adresse e-mail et votre
         adresse IP ne lui sont jamais envoyés : votre navigateur ne contacte
         pas Photon, c'est le serveur de FACE qui le fait.
       </p>
       <p>
-        Ces suggestions ne sont qu'une aide : si une rue est introuvable, le
-        site vous le signale, mais vous pouvez quand même valider votre
-        adresse.
+        Une rue qui n'existe pas dans le code postal indiqué est refusée :
+        corrigez l'orthographe ou choisissez-la dans les suggestions. Si
+        Photon ne répond pas, la rue n'est pas vérifiée et vous pouvez valider
+        votre adresse.
       </p>
 
       <h2>Le paiement</h2>

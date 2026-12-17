@@ -90,6 +90,7 @@ class CommandeServiceTest {
         assertThat(commande.getTotal()).isEqualByComparingTo("68.92");
         assertThat(commande.getVille()).isEqualTo("Liège");
         verify(adresseService).verifier("BE", "4000", "Liège");
+        verify(adresseService).verifierRue("Rue Haute 12", "4000");
     }
 
     @Test
